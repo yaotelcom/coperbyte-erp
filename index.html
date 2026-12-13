@@ -227,6 +227,58 @@
       staff: 'fc_prod_staff_session',
     };
 
+    function getDeviceProfile() {
+      const storageKey = 'cbt_registered_device_id';
+      let deviceId = '';
+      try {
+        deviceId = localStorage.getItem(storageKey) || '';
+        if (!deviceId || !deviceId.startsWith('DEV-')) {
+          const rnd = (window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()
+            : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).toUpperCase();
+          deviceId = 'DEV-' + rnd;
+          localStorage.setItem(storageKey, deviceId);
+        }
+      } catch (e) {
+        deviceId = 'DEV-' + Math.random().toString(36).slice(2, 12).toUpperCase();
+      }
+      const ua = navigator.userAgent || '';
+      let browser = 'Web Browser';
+      if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+      else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+      else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Google Chrome';
+      else if (/Firefox\//i.test(ua)) browser = 'Mozilla Firefox';
+      else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Apple Safari';
+
+      let os = 'Unknown OS';
+      if (/Windows NT 10|Windows NT 11/i.test(ua)) os = 'Windows';
+      else if (/Windows/i.test(ua)) os = 'Windows';
+      else if (/Android/i.test(ua)) os = 'Android';
+      else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+      else if (/Mac OS X/i.test(ua)) os = 'macOS';
+      else if (/Linux/i.test(ua)) os = 'Linux';
+
+      let deviceType = 'Desktop';
+      if (/iPad|Tablet/i.test(ua)) deviceType = 'Tablet';
+      else if (/Mobi|Android|iPhone/i.test(ua)) deviceType = 'Mobile';
+
+      let tz = 'UTC';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+      const scr = (window.screen ? `${window.screen.width}x${window.screen.height}` : 'unknown');
+      const screenTimezone = `${scr} • ${tz}`;
+      const rawFp = `${ua}|${navigator.language || ''}|${scr}|${tz}|${navigator.hardwareConcurrency || ''}`;
+      let hash = 2166136261;
+      for (let i = 0; i < rawFp.length; i++) {
+        hash ^= rawFp.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const fingerprintHash = 'FP-' + (hash >>> 0).toString(16).toUpperCase().padStart(8, '0');
+      const deviceName = `${browser} on ${os} (${deviceType})`;
+
+      return { deviceId, deviceName, browser, os, deviceType, screenTimezone, fingerprintHash };
+    }
+
+
     // =========================================================================
     // HELPERS & FORMATTERS
     // =========================================================================
@@ -686,6 +738,10 @@
       staffList: [],
       customers: [],
       auditLogs: [],
+      registeredDevices: [],
+      devFilterStatus: 'All',
+      devSearch: '',
+      devNotice: '',
       copiedLinkCode: '',
       settingsSavedMsg: false,
       oneTimeBanner: null, // { type: 'customer'|'staff', name, identifier, pin, phone }
@@ -1650,6 +1706,7 @@
       state.customers = [];
       state.staffList = [];
       state.auditLogs = [];
+      state.registeredDevices = [];
       state.marketerRecords = [];
       state.marketerList = [];
       state.notifyOrder = null;
@@ -1867,6 +1924,7 @@
           tasks.push(apiGet({ action: 'list_staff', token })); keys.push('staff');
           tasks.push(apiGet({ action: 'list_customers', token })); keys.push('customers');
           tasks.push(apiGet({ action: 'list_audit', token })); keys.push('audit');
+          tasks.push(apiGet({ action: 'list_devices', token })); keys.push('devices');
           tasks.push(apiGet({ action: 'list_control_flags', token })); keys.push('control_flags');
           tasks.push(apiGet({ action: 'list_backups', token })); keys.push('backups');
         }
@@ -1930,6 +1988,8 @@
             state.customers = res.customers || [];
           } else if (k === 'audit') {
             state.auditLogs = res.logs || [];
+          } else if (k === 'devices') {
+            state.registeredDevices = res.devices || [];
           } else if (k === 'control_flags') {
             state.controlFlags = res.flags || [];
           } else if (k === 'backups') {
@@ -2536,6 +2596,57 @@
       const s = state.settings || {};
       const isStaff = portalType === 'staff';
       const titlePrefix = isStaff ? 'Staff Security Verification' : 'Customer Security Verification';
+
+      if (ch.nextStep === 'device_verify') {
+        return `
+          <div class="mx-auto max-w-md overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-sm">
+            <div class="bg-slate-900 px-6 py-5 text-white">
+              <div class="flex items-center gap-3">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white p-1">
+                  <img src="${FCV_LOGO_SRC}" alt="Coperbyte Technologies Logo" class="h-full w-full object-contain" />
+                </div>
+                <div>
+                  <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">New Device Security Check</span>
+                  <h2 class="mt-1 text-base font-bold">Confirm &amp; Register This Device</h2>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-4 p-6">
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 space-y-1">
+                <p>Account: <strong class="text-slate-900">${esc(ch.displayName)}</strong></p>
+                <p>Detected Device: <strong class="text-slate-900">${esc(ch.deviceName || 'New Device')}</strong></p>
+                <p>Device ID: <code class="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-indigo-800 ring-1 ring-slate-200">${esc(ch.deviceId)}</code></p>
+                <p class="pt-1 text-slate-600">
+                  We issued a 6-digit Device Registration OTP via <strong>${esc(ch.mfaChannel || 'Email OTP')}</strong> to <strong>${esc(ch.maskedTarget)}</strong>.
+                </p>
+              </div>
+              ${ch.devPreviewOtp ? `
+                <div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-center text-xs text-amber-950">
+                  <p class="font-semibold">No Email / SMS configured on this account yet.</p>
+                  <p class="mt-1">Temporary Device Registration OTP: <strong class="font-mono text-base tracking-widest text-slate-900">${esc(ch.devPreviewOtp)}</strong></p>
+                </div>
+              ` : ''}
+              <form id="form-device-verify" class="space-y-3">
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-slate-700">Device Nickname (Optional — helps identify this device)</label>
+                  <input id="inp-device-label" type="text" maxlength="60" value="${esc(ch.deviceName || '')}" placeholder="e.g. Bakery Front Desk PC or Manager Phone" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-slate-700">Enter 6-Digit Device Registration OTP *</label>
+                  <input id="inp-device-otp" type="text" inputmode="numeric" maxlength="6" required autocomplete="one-time-code" placeholder="000000" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-center font-mono text-xl font-bold tracking-[0.4em] focus:border-amber-500 focus:outline-none" />
+                </div>
+                ${state.authStepNotice ? `<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">${esc(state.authStepNotice)}</div>` : ''}
+                ${state.authStepError ? `<div class="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">${icon('alert', 'mt-0.5 h-4 w-4 shrink-0')}<span>${esc(state.authStepError)}</span></div>` : ''}
+                <button type="submit" ${state.authStepLoading ? 'disabled' : ''} class="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+                  ${state.authStepLoading ? 'Verifying & Registering Device...' : 'Confirm OTP & Register Device'}
+                </button>
+                <button type="button" id="btn-resend-device-otp" ${state.authStepLoading ? 'disabled' : ''} class="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">Resend Device Registration OTP</button>
+                <button type="button" id="btn-cancel-challenge" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel &amp; Sign In Again</button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
 
       if (ch.nextStep === 'mfa_enroll') {
         const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(ch.otpauthUri || '')}`;
@@ -16541,6 +16652,7 @@ Content-Type: text/plain;charset=utf-8
         { id: 'customers', label: 'Customer Access', badge: pendingCusts || null },
         { id: 'staff', label: 'Staff Users & Roles', badge: state.staffList.length || null },
         { id: 'products', label: 'Catalog Pricing', badge: null },
+        { id: 'devices', label: 'Registered Devices', badge: state.registeredDevices.length || null },
         { id: 'audit', label: 'Audit Log', badge: null },
         { id: 'settings', label: 'Business & Bank Settings', badge: null },
         { id: 'backups', label: 'Database Backups', badge: state.backupConfig && state.backupConfig.pendingChanges > 0 ? state.backupConfig.pendingChanges : null },
@@ -16816,6 +16928,98 @@ Content-Type: text/plain;charset=utf-8
                   </div>
                 `).join('')}
               </div>
+            </div>
+          </div>
+        `;
+      } else if (state.adminSubTab === 'devices') {
+        const allDevs = state.registeredDevices || [];
+        const dq = (state.devSearch || '').trim().toLowerCase();
+        const filteredDevs = allDevs.filter(d => {
+          if (state.devFilterStatus !== 'All' && d.status !== state.devFilterStatus) return false;
+          if (dq) {
+            const hay = `${d.deviceId} ${d.accountName} ${d.accountId} ${d.accountRole} ${d.deviceName} ${d.browser} ${d.os}`.toLowerCase();
+            if (!hay.includes(dq)) return false;
+          }
+          return true;
+        });
+        const cntVer = allDevs.filter(d => d.status === 'Verified').length;
+        const cntPend = allDevs.filter(d => d.status === 'Pending OTP').length;
+        const cntRev = allDevs.filter(d => d.status === 'Revoked').length;
+        const curDevId = getDeviceProfile().deviceId;
+        content = `
+          <div class="space-y-4">
+            <div class="grid gap-3 sm:grid-cols-4">
+              <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-xs font-semibold text-slate-500">Total Registered Devices</p><p class="mt-1 text-2xl font-extrabold text-slate-900">${allDevs.length}</p></div>
+              <div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4"><p class="text-xs font-semibold text-emerald-800">Verified (OTP Confirmed)</p><p class="mt-1 text-2xl font-extrabold text-emerald-900">${cntVer}</p></div>
+              <div class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4"><p class="text-xs font-semibold text-amber-900">Pending OTP Confirmation</p><p class="mt-1 text-2xl font-extrabold text-amber-950">${cntPend}</p></div>
+              <div class="rounded-2xl border border-red-200 bg-red-50/60 p-4"><p class="text-xs font-semibold text-red-800">Revoked / Blocked</p><p class="mt-1 text-2xl font-extrabold text-red-900">${cntRev}</p></div>
+            </div>
+
+            ${state.devNotice ? `<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">${esc(state.devNotice)}</div>` : ''}
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">Registered Devices Directory (${filteredDevs.length})</h3>
+                  <p class="text-xs text-slate-500">Every device accessing the portal is automatically registered and verified via a 6-digit OTP. Your current browser ID: <code class="font-mono font-bold text-indigo-800">${esc(curDevId)}</code></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${['All', 'Verified', 'Pending OTP', 'Revoked'].map(st => `
+                    <button type="button" data-dev-filter="${st}" class="rounded-full px-3 py-1 text-xs font-bold ${state.devFilterStatus === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${st}</button>
+                  `).join('')}
+                  <input id="inp-dev-search" type="text" value="${esc(state.devSearch)}" placeholder="Search user, device, ID..." class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-amber-500 focus:outline-none" />
+                </div>
+              </div>
+
+              ${filteredDevs.length === 0 ? '<p class="rounded-xl bg-slate-50 p-6 text-center text-xs text-slate-500">No registered devices found yet. Devices are recorded automatically on login.</p>' : `
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 uppercase text-slate-500">
+                      <tr>
+                        <th class="px-3 py-2.5">Device / ID</th>
+                        <th class="px-2 py-2.5">Account / Role</th>
+                        <th class="px-2 py-2.5">Platform &amp; Screen</th>
+                        <th class="px-2 py-2.5">Status</th>
+                        <th class="px-2 py-2.5">Last Seen / Logins</th>
+                        ${isAdmin ? '<th class="px-3 py-2.5 text-right">Admin Actions</th>' : ''}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${filteredDevs.map(d => `
+                        <tr class="${d.status === 'Revoked' ? 'bg-red-50/40' : ''}">
+                          <td class="px-3 py-2.5">
+                            <p class="font-bold text-slate-900">${esc(d.deviceName)} ${d.deviceId === curDevId ? '<span class="ml-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">THIS DEVICE</span>' : ''}</p>
+                            <p class="font-mono text-[10px] text-slate-500">${esc(d.deviceId)} • ${esc(d.fingerprintHash)}</p>
+                          </td>
+                          <td class="px-2 py-2.5">
+                            <p class="font-semibold text-slate-900">${esc(d.accountName)}</p>
+                            <p class="text-[10px] text-slate-500">${esc(d.accountType)} • ${esc(d.accountRole)} (${esc(d.accountId)})</p>
+                          </td>
+                          <td class="px-2 py-2.5">
+                            <p class="text-slate-800">${esc(d.browser)} / ${esc(d.os)} (${esc(d.deviceType)})</p>
+                            <p class="text-[10px] text-slate-500">${esc(d.screenTimezone)}</p>
+                          </td>
+                          <td class="px-2 py-2.5">
+                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold ${d.status === 'Verified' ? 'bg-emerald-100 text-emerald-800' : d.status === 'Revoked' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-900'}">${esc(d.status)}</span>
+                            ${d.otpVerifiedAt ? `<p class="mt-0.5 text-[10px] text-slate-400">OTP: ${esc(d.otpVerifiedAt.slice(0, 10))}</p>` : ''}
+                          </td>
+                          <td class="px-2 py-2.5">
+                            <p class="text-slate-700">${d.lastSeenAt ? esc(new Date(d.lastSeenAt).toLocaleString()) : '—'}</p>
+                            <p class="text-[10px] text-slate-500">${d.loginCount} login(s)</p>
+                          </td>
+                          ${isAdmin ? `
+                            <td class="px-3 py-2.5 text-right space-x-1 whitespace-nowrap">
+                              ${d.status !== 'Verified' ? `<button type="button" data-dev-act="Verified" data-dev-id="${esc(d.deviceId)}" data-dev-type="${esc(d.accountType)}" data-dev-acct="${esc(d.accountId)}" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700">Approve</button>` : ''}
+                              ${d.status === 'Verified' ? `<button type="button" data-dev-act="Pending OTP" data-dev-id="${esc(d.deviceId)}" data-dev-type="${esc(d.accountType)}" data-dev-acct="${esc(d.accountId)}" class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100">Re-OTP</button>` : ''}
+                              ${d.status !== 'Revoked' ? `<button type="button" data-dev-act="Revoked" data-dev-id="${esc(d.deviceId)}" data-dev-type="${esc(d.accountType)}" data-dev-acct="${esc(d.accountId)}" class="rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-[10px] font-bold text-red-700 hover:bg-red-100">Revoke</button>` : ''}
+                            </td>
+                          ` : ''}
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
             </div>
           </div>
         `;
@@ -17154,6 +17358,10 @@ Content-Type: text/plain;charset=utf-8
               <label class="flex items-center gap-2 text-xs font-medium text-slate-800">
                 <input id="set-cust-mfa" type="checkbox" ${roAttr} ${String(s.customerMfaRequired || 'TRUE').toUpperCase() !== 'FALSE' ? 'checked' : ''} />
                 Require Multi-Factor Authentication for all Wholesale Customer Portal logins
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-800">
+                <input id="set-dev-reg" type="checkbox" ${roAttr} ${String(s.deviceRegistrationRequired || 'TRUE').toUpperCase() !== 'FALSE' ? 'checked' : ''} />
+                Require Device Registration &amp; 6-Digit OTP Confirmation on every new device accessing the app
               </label>
             </div>
             ${isAdmin ? `
@@ -17612,7 +17820,7 @@ Content-Type: text/plain;charset=utf-8
           state.gateError = '';
           render();
           try {
-            const res = await apiPost({ action: 'customer_login', identifier, accessPin });
+            const res = await apiPost({ action: 'customer_login', identifier, accessPin, deviceInfo: getDeviceProfile() });
             if (res.nextStep && res.nextStep !== 'authenticated') {
               state.authChallenge = { portal: 'customer', ...res };
               state.authStepError = '';
@@ -17667,6 +17875,75 @@ Content-Type: text/plain;charset=utf-8
           } catch (err) {
             if (err.code === 'CHALLENGE_EXPIRED') state.authChallenge = null;
             state.authStepError = err.message || 'Could not resend code.';
+          } finally {
+            state.authStepLoading = false;
+            render();
+          }
+        });
+      }
+
+      const btnResendDevOtp = document.getElementById('btn-resend-device-otp');
+      if (btnResendDevOtp && state.authChallenge) {
+        btnResendDevOtp.addEventListener('click', async () => {
+          state.authStepLoading = true;
+          state.authStepError = '';
+          state.authStepNotice = '';
+          render();
+          try {
+            const res = await apiPost({ action: 'resend_device_otp', challengeToken: state.authChallenge.challengeToken });
+            state.authStepNotice = res.message || 'A fresh 6-digit Device OTP was sent.';
+            if (res.devPreviewOtp) state.authChallenge.devPreviewOtp = res.devPreviewOtp;
+          } catch (err) {
+            state.authStepError = err.message || 'Could not resend Device OTP.';
+          } finally {
+            state.authStepLoading = false;
+            render();
+          }
+        });
+      }
+
+      const formDevVerify = document.getElementById('form-device-verify');
+      if (formDevVerify && state.authChallenge) {
+        formDevVerify.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const code = document.getElementById('inp-device-otp').value.trim();
+          const labelEl = document.getElementById('inp-device-label');
+          const deviceLabel = labelEl ? labelEl.value.trim() : '';
+          const portal = state.authChallenge.portal;
+          state.authStepLoading = true;
+          state.authStepError = '';
+          state.authStepNotice = '';
+          render();
+          try {
+            const res = await apiPost({
+              action: 'verify_device_otp',
+              challengeToken: state.authChallenge.challengeToken,
+              code,
+              deviceLabel,
+            });
+            if (res.nextStep && res.nextStep !== 'authenticated') {
+              state.authChallenge = { portal, ...res };
+            } else if (portal === 'staff') {
+              const sess = { token: res.token, user: res.user };
+              writeSession(SESSION_KEYS.staff, sess);
+              state.staffSession = sess;
+              state.authChallenge = null;
+              if (EXECUTIVE_ROLES.includes(res.user.role) && state.activeTab === 'staff') { state.activeTab = 'executive'; window.location.hash = '#/executive'; } else if (res.user.role === 'CustomerService' && state.activeTab === 'staff') { state.activeTab = 'support'; window.location.hash = '#/support'; }
+              await loadStaffData();
+            } else {
+              writeSession(SESSION_KEYS.customer, res.customer);
+              state.customerSession = res.customer;
+              syncOrderFormFromCustomer(res.customer);
+              state.authChallenge = null;
+            }
+          } catch (err) {
+            if (err.code === 'CHALLENGE_EXPIRED') {
+              state.authChallenge = null;
+              if (portal === 'staff') state.staffLoginError = err.message;
+              else state.gateError = err.message;
+            } else {
+              state.authStepError = err.message || 'Invalid device OTP.';
+            }
           } finally {
             state.authStepLoading = false;
             render();
@@ -18050,7 +18327,7 @@ Content-Type: text/plain;charset=utf-8
           state.staffLoginError = '';
           render();
           try {
-            const res = await apiPost({ action: 'staff_login', username, pin });
+            const res = await apiPost({ action: 'staff_login', username, pin, deviceInfo: getDeviceProfile() });
             if (res.nextStep && res.nextStep !== 'authenticated') {
               state.authChallenge = { portal: 'staff', ...res };
               state.authStepError = '';
@@ -24017,6 +24294,37 @@ Content-Type: text/plain;charset=utf-8
       });
 
       // Staff Admin events
+      document.querySelectorAll('[data-dev-filter]').forEach(btn => {
+        btn.addEventListener('click', () => { state.devFilterStatus = btn.getAttribute('data-dev-filter'); render(); });
+      });
+      const inpDevSearch = document.getElementById('inp-dev-search');
+      if (inpDevSearch) {
+        inpDevSearch.addEventListener('input', (e) => {
+          state.devSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const el = document.getElementById('inp-dev-search');
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+      }
+      document.querySelectorAll('[data-dev-act]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const nextStatus = btn.getAttribute('data-dev-act');
+          const deviceId = btn.getAttribute('data-dev-id');
+          const accountType = btn.getAttribute('data-dev-type');
+          const accountId = btn.getAttribute('data-dev-acct');
+          if (nextStatus === 'Revoked' && !window.confirm(`Revoke and block device ${deviceId}? Active staff sessions on this device will be terminated.`)) return;
+          try {
+            await apiPost({ action: 'update_device_status', token: state.staffSession.token, deviceId, accountType, accountId, status: nextStatus });
+            state.devNotice = `Device ${deviceId} updated to "${nextStatus}".`;
+            await loadStaffData();
+          } catch (err) {
+            if (err.code === 'UNAUTHORIZED') return handleStaffLogout('Session expired.');
+            alert(err.message);
+          }
+        });
+      });
+
       document.querySelectorAll('[data-admin-sub]').forEach(btn => {
         btn.addEventListener('click', () => { state.adminSubTab = btn.getAttribute('data-admin-sub'); render(); });
       });
@@ -24617,6 +24925,7 @@ Any active session for this user will be signed out so the updated permissions t
                 hrOvertimeRatePerHour: document.getElementById('set-hr-ot').value.trim() || '1000',
                 staffMfaRequired: document.getElementById('set-staff-mfa').checked ? 'TRUE' : 'FALSE',
                 customerMfaRequired: document.getElementById('set-cust-mfa').checked ? 'TRUE' : 'FALSE',
+                deviceRegistrationRequired: document.getElementById('set-dev-reg') && document.getElementById('set-dev-reg').checked ? 'TRUE' : 'FALSE',
               },
             });
             state.settings = res.settings;

@@ -1,4 +1,4 @@
-// Auto-generated 1:1 Sheet <-> PostgreSQL Schema Registry (45 Tables)
+// Auto-generated 1:1 Sheet <-> PostgreSQL Schema Registry (46 Tables)
 export interface TableSchema {
   key: string;
   table: string;
@@ -2119,6 +2119,46 @@ export const SCHEMA_REGISTRY: Record<string, TableSchema> = {
       "resolved_at",
       "staff_rating_1_5",
       "activity_log_json"
+    ]
+  },
+  "Registered_Devices": {
+    "key": "REGISTERED_DEVICES",
+    "table": "registered_devices",
+    "headers": [
+      "Device ID",
+      "Account Type",
+      "Account ID",
+      "Account Name",
+      "Account Role",
+      "Device Name",
+      "Browser",
+      "Operating System",
+      "Device Type",
+      "Screen / Timezone",
+      "Fingerprint Hash",
+      "Status",
+      "OTP Verified At",
+      "Registered At",
+      "Last Seen At",
+      "Login Count"
+    ],
+    "columns": [
+      "device_id",
+      "account_type",
+      "account_id",
+      "account_name",
+      "account_role",
+      "device_name",
+      "browser",
+      "operating_system",
+      "device_type",
+      "screen_timezone",
+      "fingerprint_hash",
+      "status",
+      "otp_verified_at",
+      "registered_at",
+      "last_seen_at",
+      "login_count"
     ]
   }
 };

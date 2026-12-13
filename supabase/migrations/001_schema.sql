@@ -1646,3 +1646,36 @@ INSERT INTO storage.buckets (id, name, public) VALUES ('customer-photos', 'custo
 INSERT INTO storage.buckets (id, name, public) VALUES ('staff-photos', 'staff-photos', true) ON CONFLICT (id) DO NOTHING;
 INSERT INTO storage.buckets (id, name, public) VALUES ('helpdesk-attachments', 'helpdesk-attachments', true) ON CONFLICT (id) DO NOTHING;
 INSERT INTO storage.buckets (id, name, public) VALUES ('backups', 'backups', false) ON CONFLICT (id) DO NOTHING;
+
+
+-- Sheet: Registered_Devices (16 columns)
+CREATE TABLE IF NOT EXISTS public.registered_devices (
+  _row_id BIGSERIAL PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'default',
+  device_id TEXT NOT NULL DEFAULT '',
+  account_type TEXT NOT NULL DEFAULT '',
+  account_id TEXT NOT NULL DEFAULT '',
+  account_name TEXT NOT NULL DEFAULT '',
+  account_role TEXT NOT NULL DEFAULT '',
+  device_name TEXT NOT NULL DEFAULT '',
+  browser TEXT NOT NULL DEFAULT '',
+  operating_system TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT '',
+  screen_timezone TEXT NOT NULL DEFAULT '',
+  fingerprint_hash TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '',
+  otp_verified_at TEXT NOT NULL DEFAULT '',
+  registered_at TEXT NOT NULL DEFAULT '',
+  last_seen_at TEXT NOT NULL DEFAULT '',
+  login_count TEXT NOT NULL DEFAULT '',
+  _created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  _updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_registered_devices_tenant ON public.registered_devices (tenant_id, _row_id);
+CREATE INDEX IF NOT EXISTS idx_registered_devices_biz_id ON public.registered_devices (tenant_id, device_id);
+DROP TRIGGER IF EXISTS trg_registered_devices_updated_at ON public.registered_devices;
+CREATE TRIGGER trg_registered_devices_updated_at BEFORE UPDATE ON public.registered_devices FOR EACH ROW EXECUTE FUNCTION public.fcv_set_updated_at();
+
+ALTER TABLE public.registered_devices ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS service_role_all_registered_devices ON public.registered_devices;
+CREATE POLICY service_role_all_registered_devices ON public.registered_devices FOR ALL TO service_role USING (true) WITH CHECK (true);

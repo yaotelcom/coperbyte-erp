@@ -69,6 +69,7 @@ const SHEETS = {
   CUSTOMER_PHOTOS: 'Customer_Photos',
   BACKUP_LOGS: 'Backup_Logs',
   HELP_DESK: 'Staff_HelpDesk_Tickets',
+  REGISTERED_DEVICES: 'Registered_Devices',
 };
 
 const RECEIPT_FOLDER_NAME = 'Finger Chops Payment Receipts';
@@ -491,6 +492,12 @@ const HELP_DESK_HEADERS = [
   'Resolved By', 'Resolved At', 'Staff Rating (1-5)', 'Activity Log JSON'
 ];
 
+const REGISTERED_DEVICE_HEADERS = [
+  'Device ID', 'Account Type', 'Account ID', 'Account Name', 'Account Role',
+  'Device Name', 'Browser', 'Operating System', 'Device Type', 'Screen / Timezone',
+  'Fingerprint Hash', 'Status', 'OTP Verified At', 'Registered At', 'Last Seen At', 'Login Count'
+];
+
 const BACKUP_LOG_HEADERS = [
   'Backup ID', 'Timestamp', 'Trigger Type', 'Format', 'Sheets Count',
   'Total Rows', 'File Size (KB)', 'SHA-256 Checksum', 'Google Drive URL',
@@ -616,6 +623,7 @@ const DEFAULT_SETTINGS_SEED = [
   ['customerAccessMode', 'registered_only'],
   ['staffMfaRequired', 'TRUE'],
   ['customerMfaRequired', 'TRUE'],
+  ['deviceRegistrationRequired', 'TRUE'],
   ['salesPoints', 'Main Bakery Sales Point, Outside Sales Bay, Depot / Branch'],
   ['storeLocations', 'Main Dry Store, Cool Store, Packaging Store, Fuel & Utility Store'],
   ['ovens', 'Oven 1 (Rotary), Oven 2 (Deck), Oven 3 (Gas Deck)'],
@@ -1145,10 +1153,12 @@ function upgradeSecurityColumns() {
   getCustomerPhotosSheet_();
   getBackupLogsSheet_();
   getHelpDeskSheet_();
+  getRegisteredDevicesSheet_();
   const settingsSheet = getSettingsSheet_();
   const sMap = readSettingsMap_();
   if (sMap.staffMfaRequired === undefined) settingsSheet.appendRow(['staffMfaRequired', 'TRUE']);
   if (sMap.customerMfaRequired === undefined) settingsSheet.appendRow(['customerMfaRequired', 'TRUE']);
+  if (sMap.deviceRegistrationRequired === undefined) settingsSheet.appendRow(['deviceRegistrationRequired', 'TRUE']);
   if (sMap.salesPoints === undefined) settingsSheet.appendRow(['salesPoints', 'Main Bakery Sales Point, Outside Sales Bay, Depot / Branch']);
   if (sMap.storeLocations === undefined) settingsSheet.appendRow(['storeLocations', 'Main Dry Store, Cool Store, Packaging Store, Fuel & Utility Store']);
   if (sMap.ovens === undefined) settingsSheet.appendRow(['ovens', 'Oven 1 (Rotary), Oven 2 (Deck), Oven 3 (Gas Deck)']);
@@ -1526,6 +1536,7 @@ function setupProductionSheets() {
   getCustomerPhotosSheet_();
   getBackupLogsSheet_();
   getHelpDeskSheet_();
+  getRegisteredDevicesSheet_();
   getOrCreateCustDocsFolder_();
   getOrCreateHelpDeskFolder_();
   getOrCreateCustPhotosFolder_();
@@ -4960,7 +4971,142 @@ function deleteChallenge_(token) {
   if (token) CacheService.getScriptCache().remove('AUTH_CHAL_' + token);
 }
 
-function issueAuthStepResponse_(accountType, record, rowIndex) {
+
+// ============================================================================
+// DEVICE REGISTRATION & OTP CONFIRMATION ENGINE
+// ============================================================================
+
+function getRegisteredDevicesSheet_() {
+  const sh = getOrCreateSheet_(SHEETS.REGISTERED_DEVICES, REGISTERED_DEVICE_HEADERS, []);
+  ensureSheetColumns_(sh, REGISTERED_DEVICE_HEADERS);
+  return sh;
+}
+
+function rowToRegisteredDevice_(row) {
+  return {
+    deviceId: String(row[0] || '').trim(),
+    accountType: String(row[1] || 'Staff').trim(),
+    accountId: String(row[2] || '').trim(),
+    accountName: String(row[3] || '').trim(),
+    accountRole: String(row[4] || '').trim(),
+    deviceName: String(row[5] || 'Unknown Device').trim(),
+    browser: String(row[6] || '').trim(),
+    os: String(row[7] || '').trim(),
+    deviceType: String(row[8] || 'Desktop').trim(),
+    screenTimezone: String(row[9] || '').trim(),
+    fingerprintHash: String(row[10] || '').trim(),
+    status: String(row[11] || 'Pending OTP').trim(),
+    otpVerifiedAt: String(row[12] || '').trim(),
+    registeredAt: String(row[13] || '').trim(),
+    lastSeenAt: String(row[14] || '').trim(),
+    loginCount: Number(row[15] || 0),
+  };
+}
+
+function findDeviceRow_(deviceId, accountType, accountId) {
+  const sh = getRegisteredDevicesSheet_();
+  const lr = sh.getLastRow();
+  if (lr <= 1) return null;
+  const rows = sh.getRange(2, 1, lr - 1, REGISTERED_DEVICE_HEADERS.length).getValues();
+  const dTarget = String(deviceId || '').trim().toLowerCase();
+  const tTarget = String(accountType || '').trim().toLowerCase();
+  const aTarget = String(accountId || '').trim().toLowerCase();
+  for (let i = 0; i < rows.length; i++) {
+    if (
+      String(rows[i][0] || '').trim().toLowerCase() === dTarget &&
+      String(rows[i][1] || '').trim().toLowerCase() === tTarget &&
+      String(rows[i][2] || '').trim().toLowerCase() === aTarget
+    ) {
+      return { sheet: sh, rowIndex: i + 2, rec: rowToRegisteredDevice_(rows[i]) };
+    }
+  }
+  return null;
+}
+
+function getFallbackAdminEmail_() {
+  try {
+    const s = readSettingsMap_();
+    if (s.backupHostEmail && s.backupHostEmail.indexOf('@') > -1) return s.backupHostEmail.trim();
+    const stSheet = getStaffSheet_();
+    const lr = stSheet.getLastRow();
+    if (lr > 1) {
+      const rows = stSheet.getRange(2, 1, lr - 1, STAFF_HEADERS.length).getValues();
+      for (let i = 0; i < rows.length; i++) {
+        const st = rowToStaffInternal_(rows[i]);
+        if (st.role === 'Admin' && st.status === 'Active' && st.email && st.email.indexOf('@') > -1) {
+          return st.email;
+        }
+      }
+    }
+    const initEmail = PropertiesService.getScriptProperties().getProperty('INITIAL_ADMIN_EMAIL');
+    if (initEmail && initEmail.indexOf('@') > -1) return initEmail.trim();
+  } catch (e) {}
+  return '';
+}
+
+function sendDeviceOtpEmail_(email, code, displayName, deviceName, deviceId, businessName) {
+  try {
+    const biz = businessName || 'Coperbyte Technologies';
+    const subject = `${biz} — New Device Registration OTP: ${code}`;
+    const body =
+      `Hello ${displayName},
+
+` +
+      `A new device is attempting to access your ${biz} account:
+` +
+      `• Device: ${deviceName}
+` +
+      `• Device ID: ${deviceId}
+` +
+      `• Time (UTC): ${new Date().toISOString()}
+
+` +
+      `Enter this 6-digit OTP to confirm and register this device:
+
+` +
+      `    ${code}
+
+` +
+      `This code expires in 10 minutes. If you do not recognize this device, contact Administration immediately to revoke it.`;
+    MailApp.sendEmail(email, subject, body);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function deliverDeviceOtp_(record, displayName, deviceName, deviceId, otpCode, settings) {
+  const biz = settings.businessName || 'Coperbyte Technologies';
+  const email = String(record.email || '').trim();
+  const phone = String(record.phone || '').trim();
+
+  if (email && email.indexOf('@') > -1) {
+    if (sendDeviceOtpEmail_(email, otpCode, displayName, deviceName, deviceId, biz)) {
+      return { sent: true, channel: 'Email OTP', maskedTarget: maskEmail_(email), devPreviewOtp: '' };
+    }
+  }
+  if (phone && hasTermiiConfigured_()) {
+    const smsMsg = `${biz} Device Registration OTP for ${deviceName}: ${otpCode}. Expires in 10 mins.`;
+    if (sendTermiiSms_(phone, smsMsg)) {
+      return { sent: true, channel: 'SMS OTP', maskedTarget: maskPhone_(phone), devPreviewOtp: '' };
+    }
+  }
+  const adminEmail = getFallbackAdminEmail_();
+  if (adminEmail) {
+    if (sendDeviceOtpEmail_(adminEmail, otpCode, `${displayName} (via Admin)`, deviceName, deviceId, biz)) {
+      return { sent: true, channel: 'Admin Email OTP', maskedTarget: `Admin (${maskEmail_(adminEmail)})`, devPreviewOtp: '' };
+    }
+  }
+  // Safe fallback when neither email nor Termii SMS is configured yet on the account
+  return {
+    sent: true,
+    channel: 'On-Screen / Admin Verification',
+    maskedTarget: 'No email/SMS configured on account — use code below or add Email in Admin',
+    devPreviewOtp: otpCode,
+  };
+}
+
+function continueAfterDeviceVerification_(accountType, record, rowIndex) {
   const settings = readSettingsMap_();
   const globalMfaReq = accountType === 'staff'
     ? (settings.staffMfaRequired === undefined ? true : isTrue_(settings.staffMfaRequired))
@@ -4994,7 +5140,7 @@ function issueAuthStepResponse_(accountType, record, rowIndex) {
         });
       } else {
         const pendingSecret = generateBase32Secret_(20);
-        const otpauthUri = buildOtpAuthUri_(settings.businessName || 'Finger Chops', accountLabel, pendingSecret);
+        const otpauthUri = buildOtpAuthUri_(settings.businessName || 'Coperbyte Technologies', accountLabel, pendingSecret);
         const challengeToken = createChallenge_({
           stage: 'mfa_enroll',
           accountType,
@@ -5016,7 +5162,6 @@ function issueAuthStepResponse_(accountType, record, rowIndex) {
       }
     }
 
-    // Email OTP or SMS OTP
     const otpCode = String(Math.floor(100000 + Math.random() * 900000));
     let sent = false;
     let maskedTarget = '';
@@ -5024,15 +5169,14 @@ function issueAuthStepResponse_(accountType, record, rowIndex) {
       sent = sendOtpEmail_(record.email, otpCode, displayName, settings.businessName);
       maskedTarget = maskEmail_(record.email);
     } else if (channel === 'SMS OTP') {
-      const smsMsg = `${settings.businessName || 'Finger Chops'} login code: ${otpCode}. Expires in 5 mins.`;
+      const smsMsg = `${settings.businessName || 'Coperbyte Technologies'} login code: ${otpCode}. Expires in 5 mins.`;
       sent = sendTermiiSms_(record.phone, smsMsg);
       maskedTarget = maskPhone_(record.phone);
     }
 
     if (!sent) {
-      // Automatic resilient fallback to Authenticator App enrollment if Email/SMS fails
       const pendingSecret = generateBase32Secret_(20);
-      const otpauthUri = buildOtpAuthUri_(settings.businessName || 'Finger Chops', accountLabel, pendingSecret);
+      const otpauthUri = buildOtpAuthUri_(settings.businessName || 'Coperbyte Technologies', accountLabel, pendingSecret);
       const challengeToken = createChallenge_({
         stage: 'mfa_enroll',
         accountType,
@@ -5076,8 +5220,96 @@ function issueAuthStepResponse_(accountType, record, rowIndex) {
     });
   }
 
-  // No MFA required -> check First-Login Forced Password Change
   return finalizeOrForcePasswordChange_(accountType, record, rowIndex);
+}
+
+function issueAuthStepResponse_(accountType, record, rowIndex, deviceInfo) {
+  const settings = readSettingsMap_();
+  const deviceRegReq = settings.deviceRegistrationRequired === undefined ? true : isTrue_(settings.deviceRegistrationRequired);
+  const displayName = accountType === 'staff' ? record.fullName : record.customerName;
+  const accountId = accountType === 'staff' ? record.staffId : record.customerCode;
+  const accountRole = accountType === 'staff' ? record.role : 'Customer';
+  const acctTypeLabel = accountType === 'staff' ? 'Staff' : 'Customer';
+
+  const dInfo = deviceInfo && typeof deviceInfo === 'object' ? deviceInfo : {};
+  const deviceId = String(dInfo.deviceId || '').trim();
+
+  if (deviceRegReq && deviceId) {
+    const deviceName = String(dInfo.deviceName || `${dInfo.browser || 'Browser'} on ${dInfo.os || 'Device'}`).trim().slice(0, 80);
+    const browser = String(dInfo.browser || 'Unknown').trim().slice(0, 40);
+    const osName = String(dInfo.os || 'Unknown').trim().slice(0, 40);
+    const deviceType = String(dInfo.deviceType || 'Desktop').trim().slice(0, 20);
+    const screenTz = String(dInfo.screenTimezone || '').trim().slice(0, 60);
+    const fpHash = String(dInfo.fingerprintHash || '').trim().slice(0, 64);
+    const nowIso = new Date().toISOString();
+
+    const foundDev = findDeviceRow_(deviceId, acctTypeLabel, accountId);
+    if (foundDev && foundDev.rec.status === 'Revoked') {
+      logAudit_(displayName, accountRole, 'DEVICE_BLOCKED', `Blocked login from revoked device ${deviceId} (${foundDev.rec.deviceName})`);
+      return jsonOut_({
+        status: 'error',
+        message: `Access denied: This device (${foundDev.rec.deviceName} / ${deviceId}) has been revoked by Administration. Contact Super Admin to restore access.`,
+      });
+    }
+
+    if (foundDev && foundDev.rec.status === 'Verified') {
+      // Trusted registered device: update Last Seen & Login Count and continue seamlessly
+      foundDev.sheet.getRange(foundDev.rowIndex, 15, 1, 2).setValues([[nowIso, (foundDev.rec.loginCount || 0) + 1]]);
+      return continueAfterDeviceVerification_(accountType, record, rowIndex);
+    }
+
+    // New or Pending OTP device: register in Registered_Devices and issue 6-digit OTP
+    let devRowIdx = -1;
+    const devSheet = getRegisteredDevicesSheet_();
+    if (foundDev) {
+      devRowIdx = foundDev.rowIndex;
+      devSheet.getRange(devRowIdx, 6, 1, 7).setValues([[deviceName, browser, osName, deviceType, screenTz, fpHash, 'Pending OTP']]);
+      devSheet.getRange(devRowIdx, 15).setValue(nowIso);
+    } else {
+      devSheet.appendRow([
+        deviceId, acctTypeLabel, accountId, displayName, accountRole,
+        deviceName, browser, osName, deviceType, screenTz, fpHash,
+        'Pending OTP', '', nowIso, nowIso, 0
+      ]);
+      devRowIdx = devSheet.getLastRow();
+      logAudit_(displayName, accountRole, 'DEVICE_OTP_ISSUED', `New device detected: ${deviceName} (${deviceId}) — awaiting 6-digit OTP confirmation`);
+    }
+
+    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    const delivery = deliverDeviceOtp_(record, displayName, deviceName, deviceId, otpCode, settings);
+
+    const challengeToken = createChallenge_({
+      stage: 'device_verify',
+      accountType,
+      accountId,
+      rowIndex,
+      deviceId,
+      deviceRowIndex: devRowIdx,
+      deviceName,
+      channel: delivery.channel,
+      otpHash: hashSecret_(otpCode),
+      otpExpiresAt: Date.now() + 600 * 1000, // 10 minutes
+      lastSentAt: Date.now(),
+      attempts: 0,
+    });
+
+    return jsonOut_({
+      status: 'success',
+      nextStep: 'device_verify',
+      deviceId,
+      deviceName,
+      deviceBrowser: browser,
+      deviceOs: osName,
+      deviceType,
+      mfaChannel: delivery.channel,
+      maskedTarget: delivery.maskedTarget,
+      devPreviewOtp: delivery.devPreviewOtp || '',
+      displayName,
+      challengeToken,
+    });
+  }
+
+  return continueAfterDeviceVerification_(accountType, record, rowIndex);
 }
 
 function finalizeOrForcePasswordChange_(accountType, record, rowIndex) {
@@ -5902,6 +6134,13 @@ function doGet(e) {
       });
     }
 
+    if (action === 'list_devices') {
+      const sh = getRegisteredDevicesSheet_();
+      const lr = sh.getLastRow();
+      const devices = lr > 1 ? sh.getRange(2, 1, lr - 1, REGISTERED_DEVICE_HEADERS.length).getValues().map(rowToRegisteredDevice_).reverse() : [];
+      return jsonOut_({ status: 'success', devices });
+    }
+
     if (action === 'list_audit') {
       const sheet = getAuditSheet_();
       const lr = sheet.getLastRow();
@@ -5938,7 +6177,7 @@ function doPost(e) {
     const action = payload.action;
 
     // Real-Time Backup Watcher: flag database as changed on any data-mutating POST action
-    const NON_MUTATING_ACTIONS = ['staff_login', 'customer_login', 'verify_mfa', 'resend_mfa_otp', 'run_backup_now', 'save_backup_config'];
+    const NON_MUTATING_ACTIONS = ['staff_login', 'customer_login', 'verify_mfa', 'resend_mfa_otp', 'resend_device_otp', 'run_backup_now', 'save_backup_config'];
     if (action && NON_MUTATING_ACTIONS.indexOf(action) === -1) {
       markDatabaseDirty_(action);
     }
@@ -6018,7 +6257,7 @@ function doPost(e) {
             if (check.needsUpgrade) {
               sheet.getRange(i + 2, 5).setValue(hashSecret_(pTarget));
             }
-            return issueAuthStepResponse_('staff', st, i + 2);
+            return issueAuthStepResponse_('staff', st, i + 2, payload.deviceInfo);
           }
           break;
         }
@@ -6051,11 +6290,89 @@ function doPost(e) {
             if (check.needsUpgrade) {
               sheet.getRange(i + 2, 5).setValue(hashSecret_(pin));
             }
-            return issueAuthStepResponse_('customer', c, i + 2);
+            return issueAuthStepResponse_('customer', c, i + 2, payload.deviceInfo);
           }
         }
       }
       return jsonOut_({ status: 'error', message: 'Customer Phone/Code or Access PIN not recognized.' });
+    }
+
+    // --- 2B. DEVICE REGISTRATION OTP VERIFICATION ---
+    if (action === 'verify_device_otp') {
+      const chalToken = String(payload.challengeToken || '');
+      const chal = readChallenge_(chalToken);
+      if (!chal || chal.stage !== 'device_verify') {
+        return jsonOut_({ status: 'error', code: 'CHALLENGE_EXPIRED', message: 'Device registration OTP session expired. Please sign in again.' });
+      }
+      if ((chal.attempts || 0) >= OTP_MAX_ATTEMPTS) {
+        deleteChallenge_(chalToken);
+        return jsonOut_({ status: 'error', code: 'CHALLENGE_EXPIRED', message: 'Too many invalid device OTP attempts. Please sign in again.' });
+      }
+      if (Date.now() > Number(chal.otpExpiresAt || 0)) {
+        return jsonOut_({ status: 'error', message: 'Device registration OTP expired. Click Resend Device OTP.' });
+      }
+
+      const found = fetchRecordByChallenge_(chal);
+      if (!found) {
+        deleteChallenge_(chalToken);
+        return jsonOut_({ status: 'error', message: 'Account not found.' });
+      }
+      const { rec } = found;
+      const codeInput = String(payload.code || '').replace(/\D/g, '');
+      if (!verifySecret_(codeInput, chal.otpHash).valid) {
+        chal.attempts = (chal.attempts || 0) + 1;
+        updateChallenge_(chalToken, chal);
+        const remaining = OTP_MAX_ATTEMPTS - chal.attempts;
+        return jsonOut_({ status: 'error', message: `Invalid 6-digit device OTP. ${remaining} attempt(s) remaining.` });
+      }
+
+      const acctTypeLabel = chal.accountType === 'staff' ? 'Staff' : 'Customer';
+      const displayName = chal.accountType === 'staff' ? rec.fullName : rec.customerName;
+      const accountRole = chal.accountType === 'staff' ? rec.role : 'Customer';
+      const customName = String(payload.deviceLabel || '').trim().slice(0, 80);
+      const finalName = customName || chal.deviceName || 'Registered Device';
+      const nowIso = new Date().toISOString();
+
+      const devMatch = findDeviceRow_(chal.deviceId, acctTypeLabel, chal.accountId);
+      if (devMatch) {
+        devMatch.sheet.getRange(devMatch.rowIndex, 6).setValue(finalName);
+        devMatch.sheet.getRange(devMatch.rowIndex, 12, 1, 2).setValues([['Verified', nowIso]]);
+        devMatch.sheet.getRange(devMatch.rowIndex, 15, 1, 2).setValues([[nowIso, (devMatch.rec.loginCount || 0) + 1]]);
+      }
+
+      deleteChallenge_(chalToken);
+      logAudit_(displayName, accountRole, 'DEVICE_REGISTERED', `Confirmed & registered device ${chal.deviceId} (${finalName}) via OTP`);
+      return continueAfterDeviceVerification_(chal.accountType, rec, chal.rowIndex);
+    }
+
+    // --- 2C. RESEND DEVICE REGISTRATION OTP ---
+    if (action === 'resend_device_otp') {
+      const chalToken = String(payload.challengeToken || '');
+      const chal = readChallenge_(chalToken);
+      if (!chal || chal.stage !== 'device_verify') {
+        return jsonOut_({ status: 'error', code: 'CHALLENGE_EXPIRED', message: 'Device verification session expired. Please sign in again.' });
+      }
+      if (Date.now() - Number(chal.lastSentAt || 0) < OTP_RESEND_COOLDOWN_MS) {
+        return jsonOut_({ status: 'error', message: 'Please wait 30 seconds before requesting another Device OTP.' });
+      }
+      const found = fetchRecordByChallenge_(chal);
+      if (!found) return jsonOut_({ status: 'error', message: 'Account not found.' });
+      const { rec } = found;
+      const settings = readSettingsMap_();
+      const displayName = chal.accountType === 'staff' ? rec.fullName : rec.customerName;
+      const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+      const delivery = deliverDeviceOtp_(rec, displayName, chal.deviceName || 'New Device', chal.deviceId, otpCode, settings);
+
+      chal.otpHash = hashSecret_(otpCode);
+      chal.otpExpiresAt = Date.now() + 600 * 1000;
+      chal.lastSentAt = Date.now();
+      chal.attempts = 0;
+      updateChallenge_(chalToken, chal);
+      return jsonOut_({
+        status: 'success',
+        message: `A fresh 6-digit Device Registration OTP was sent via ${delivery.channel}.`,
+        devPreviewOtp: delivery.devPreviewOtp || '',
+      });
     }
 
     // --- 3. MFA VERIFICATION & ENROLLMENT STEP 2 ---
@@ -11862,6 +12179,34 @@ function doPost(e) {
     }
 
     // --- 11. SAVE SETTINGS ---
+    if (action === 'update_device_status') {
+      if (staffSession.role !== 'Admin') {
+        return jsonOut_({ status: 'error', code: 'FORBIDDEN', message: 'Only Super Admin can approve, revoke, or reset registered devices.' });
+      }
+      const deviceId = String(payload.deviceId || '').trim();
+      const accountType = String(payload.accountType || '').trim();
+      const accountId = String(payload.accountId || '').trim();
+      const nextStatus = String(payload.status || '').trim(); // 'Verified' | 'Pending OTP' | 'Revoked'
+      if (['Verified', 'Pending OTP', 'Revoked'].indexOf(nextStatus) === -1) {
+        return jsonOut_({ status: 'error', message: 'Invalid device status.' });
+      }
+      const foundDev = findDeviceRow_(deviceId, accountType, accountId);
+      if (!foundDev) return jsonOut_({ status: 'error', message: 'Registered device not found.' });
+      const nowIso = new Date().toISOString();
+      if (payload.deviceName !== undefined && String(payload.deviceName).trim()) {
+        foundDev.sheet.getRange(foundDev.rowIndex, 6).setValue(String(payload.deviceName).trim().slice(0, 80));
+      }
+      foundDev.sheet.getRange(foundDev.rowIndex, 12).setValue(nextStatus);
+      if (nextStatus === 'Verified' && !foundDev.rec.otpVerifiedAt) {
+        foundDev.sheet.getRange(foundDev.rowIndex, 13).setValue(nowIso);
+      }
+      if (nextStatus === 'Revoked' && foundDev.rec.accountType === 'Staff') {
+        revokeStaffSessions_(foundDev.rec.accountId);
+      }
+      logAudit_(staffSession.fullName, 'Admin', 'DEVICE_STATUS_UPDATED', `Device ${deviceId} (${foundDev.rec.accountName}) -> ${nextStatus}`);
+      return jsonOut_({ status: 'success' });
+    }
+
     if (action === 'save_settings') {
       const sheet = getSettingsSheet_();
       const lr = sheet.getLastRow();

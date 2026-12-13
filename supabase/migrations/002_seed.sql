@@ -16,6 +16,7 @@ BEGIN
     INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'customerAccessMode', 'registered_only');
     INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'staffMfaRequired', 'TRUE');
     INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'customerMfaRequired', 'TRUE');
+    INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'deviceRegistrationRequired', 'TRUE');
     INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'salesPoints', 'Main Bakery Sales Point, Outside Sales Bay, Depot / Branch');
     INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'storeLocations', 'Main Dry Store, Cool Store, Packaging Store, Fuel & Utility Store');
     INSERT INTO public.settings (tenant_id, col_key, col_value) VALUES ('default', 'ovens', 'Oven 1 (Rotary), Oven 2 (Deck), Oven 3 (Gas Deck)');
