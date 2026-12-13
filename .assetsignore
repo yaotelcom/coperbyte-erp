@@ -1,5 +1,8 @@
+worker.js
+Code.gs
 supabase/
 migration/
 README.md
 .gitignore
 wrangler.toml
+_logo_b64.txt
