@@ -1,5 +1,5 @@
 /**
- * Petroleum Filling Station ERP v6.3 — Expenses Management + Module Manuals + Cron Backups + Support (Cloudflare D1 SQL)
+ * Petroleum Filling Station ERP v6.4 — NGN-Only Production ERP (Cloudflare D1 SQL)
  *   - Executive Management & Super Admin: Generate Reports for All Branches or Any Branch
  *   - Branch Manager: Strictly Scoped Report Generation for Assigned Branch Only
  *   - Per-user 16-byte random salt + PBKDF2-SHA256 (100k) + Server Pepper + Constant-Time Verify
@@ -594,7 +594,7 @@ async function runDatabaseBackup(db, env, backupType = 'Manual', actorName = 'Sy
   const backupId = `BKP-${new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)}-${Math.floor(100 + Math.random() * 900)}`;
   const payloadObj = {
     backupId,
-    app: 'Petroleum Filling Station ERP v6.3',
+    app: 'Petroleum Filling Station ERP v6.4',
     vendor: 'Coperbyte Technologies',
     backupType,
     createdBy: actorName,
