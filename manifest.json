@@ -1,0 +1,21 @@
+{
+  "name": "Coperbyte Technologies — Wholesale ERP & Operations Portal",
+  "short_name": "Coperbyte ERP",
+  "description": "Coperbyte Technologies Cloud ERP: Wholesale Ordering, Cashier POS, Production, QA/QC, Accounting, HR & Analytics.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "./favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="copper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+  </defs>
+  <polygon points="458,140 458,372 256,488 54,372 54,140 256,24" fill="#0F172A"/>
+  <polygon points="436,152 436,360 256,464 76,360 76,152 256,48" fill="none" stroke="url(#copper)" stroke-width="16"/>
+  <path d="M 340 165 A 118 118 0 1 0 340 347" fill="none" stroke="url(#copper)" stroke-width="34" stroke-linecap="round"/>
+  <rect x="232" y="182" width="32" height="148" rx="9" fill="#FFFFFF"/>
+  <rect x="232" y="182" width="90" height="82" rx="32" fill="#FFFFFF"/>
+  <rect x="232" y="248" width="98" height="82" rx="33" fill="#FFFFFF"/>
+  <rect x="260" y="205" width="35" height="33" rx="13" fill="#0F172A"/>
+  <rect x="260" y="272" width="42" height="35" rx="14" fill="#0F172A"/>
+  <circle cx="376" cy="210" r="14" fill="#10B981" stroke="#0F172A" stroke-width="4"/>
+  <circle cx="391" cy="256" r="16" fill="#FBBF24" stroke="#0F172A" stroke-width="4"/>
+  <circle cx="376" cy="302" r="14" fill="#10B981" stroke="#0F172A" stroke-width="4"/>
+</svg>
