@@ -1,6 +1,8 @@
 name = "coperbyte-erp"
+main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [assets]
 directory = "."
+binding = "ASSETS"
 not_found_handling = "single-page-application"
