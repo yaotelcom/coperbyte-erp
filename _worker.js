@@ -1,5 +1,5 @@
 /**
- * PetroFlow ERP v6.0 — Automatic Cron Backups + Staff Support & Reporting Line (Cloudflare D1 SQL)
+ * Petroleum Filling Station ERP v6.1 — Automatic Cron Backups + Staff Support & Reporting Line (Cloudflare D1 SQL)
  *   - Executive Management & Super Admin: Generate Reports for All Branches or Any Branch
  *   - Branch Manager: Strictly Scoped Report Generation for Assigned Branch Only
  *   - Per-user 16-byte random salt + PBKDF2-SHA256 (100k) + Server Pepper + Constant-Time Verify
@@ -237,7 +237,7 @@ async function dispatchOtp(env, userRow, otp, purpose, preferredChannel = 'auto'
   if (channel === 'email' && !email && phone) channel = 'sms';
 
   const label = purpose === 'reset' ? 'Password Reset' : (purpose === 'device_registration' ? 'New Device Registration' : 'Login Verification (MFA)');
-  const textMsg = `PetroFlow ERP ${label} code: ${otp}. Valid for 5 minutes. Do not share this code. - Coperbyte Technologies`;
+  const textMsg = `Petroleum Filling Station ERP ${label} code: ${otp}. Valid for 5 minutes. Do not share this code. - Coperbyte Technologies`;
 
   // 1. Try SMS via Termii (Nigeria/Africa) or Twilio (Global)
   if (channel === 'sms' && phone) {
@@ -248,7 +248,7 @@ async function dispatchOtp(env, userRow, otp, purpose, preferredChannel = 'auto'
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: intlPhone,
-          from: env.TERMII_SENDER_ID || 'PetroFlow',
+          from: env.TERMII_SENDER_ID || 'PFS-ERP',
           sms: textMsg,
           type: 'plain',
           channel: env.TERMII_CHANNEL || 'generic',
@@ -285,11 +285,11 @@ async function dispatchOtp(env, userRow, otp, purpose, preferredChannel = 'auto'
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: env.OTP_FROM_EMAIL || 'PetroFlow ERP <onboarding@resend.dev>',
+        from: env.OTP_FROM_EMAIL || 'Petroleum Filling Station ERP <onboarding@resend.dev>',
         to: [email],
-        subject: `PetroFlow ERP — Your ${label} Code: ${otp}`,
+        subject: `Petroleum Filling Station ERP — Your ${label} Code: ${otp}`,
         html: `<div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
-          <h2 style="color:#0f172a;margin:0 0 8px;">PetroFlow ERP ${label}</h2>
+          <h2 style="color:#0f172a;margin:0 0 8px;">Petroleum Filling Station ERP — ${label}</h2>
           <p style="color:#475569;font-size:14px;">Use the 6-digit security code below to continue:</p>
           <div style="background:#0f172a;color:#fbbf24;font-size:28px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;border-radius:10px;margin:16px 0;">${otp}</div>
           <p style="color:#64748b;font-size:12px;">This code expires in 5 minutes. If you did not request it, ignore this email.</p>
@@ -572,7 +572,7 @@ async function runDatabaseBackup(db, env, backupType = 'Manual', actorName = 'Sy
   const backupId = `BKP-${new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)}-${Math.floor(100 + Math.random() * 900)}`;
   const payloadObj = {
     backupId,
-    app: 'PetroFlow ERP v6.0',
+    app: 'Petroleum Filling Station ERP v6.1',
     vendor: 'Coperbyte Technologies',
     backupType,
     createdBy: actorName,
@@ -1962,7 +1962,7 @@ export default {
           status: 200,
           headers: {
             'Content-Type': 'application/json',
-            'Content-Disposition': `attachment; filename="PetroFlow_${row.id}.json"`,
+            'Content-Disposition': `attachment; filename="Petroleum_Filling_Station_ERP_${row.id}.json"`,
             'Cache-Control': 'no-store',
           },
         });

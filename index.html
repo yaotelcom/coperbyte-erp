@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PetroFlow ERP v6.0 — Production ERP, Backups &amp; Support (Cloudflare D1)</title>
+  <title>Petroleum Filling Station ERP v6.1 — Production ERP (Cloudflare D1)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -453,7 +453,7 @@
                   }}
                   className="w-full text-xs text-slate-500 hover:text-slate-800"
                 >
-                  &larr; Return to PetroFlow ERP
+                  &larr; Return to Petroleum Filling Station ERP
                 </button>
               </form>
             </div>
@@ -469,7 +469,7 @@
             <div className="max-w-lg w-full bg-white rounded-2xl shadow-2xl overflow-hidden">
               <div className="bg-slate-900 p-6 text-white border-b-4 border-amber-500">
                 <h1 className="text-xl font-extrabold">
-                  {licenseExpired ? 'Trial / License Expired — Renew Access' : 'PetroFlow ERP — Production Activation'}
+                  {licenseExpired ? 'Trial / License Expired — Renew Access' : 'Petroleum Filling Station ERP — Activation'}
                 </h1>
                 <p className="text-xs text-amber-400">Cloudflare D1 Live • Coperbyte Technologies</p>
               </div>
@@ -572,7 +572,7 @@
           <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
             <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden">
               <div className="bg-slate-900 p-6 text-white border-b-4 border-amber-500">
-                <h1 className="text-xl font-extrabold">PetroFlow ERP Production Login</h1>
+                <h1 className="text-xl font-extrabold">Petroleum Filling Station ERP</h1>
                 <p className="text-xs text-emerald-400">● D1 SQL Live • {license.licensed_to} ({license.tier})</p>
               </div>
               {forgotMode ? (
@@ -775,7 +775,7 @@
         const r = reportData;
         const s = r.summary;
         const lines = [];
-        lines.push(`"PETROFLOW ERP REPORT","${r.reportId}"`);
+        lines.push(`"PETROLEUM FILLING STATION ERP REPORT","${r.reportId}"`);
         lines.push(`"Company","${r.companyName}"`);
         lines.push(`"Scope","${r.scope.label}"`);
         lines.push(`"Date Range","${r.scope.startDate} to ${r.scope.endDate}"`);
@@ -835,7 +835,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `PetroFlow_${r.reportId}_${r.scope.branchId}.csv`;
+        a.download = `Petroleum_Filling_Station_ERP_${r.reportId}_${r.scope.branchId}.csv`;
         a.click();
         URL.revokeObjectURL(url);
       };
@@ -851,7 +851,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `PetroFlow_${backupId}.json`;
+          a.download = `Petroleum_Filling_Station_ERP_${backupId}.json`;
           a.click();
           URL.revokeObjectURL(url);
           showToast(`Downloaded ${backupId}`);
@@ -887,8 +887,8 @@
           <aside className="no-print w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0">
             <div className="h-16 px-4 flex items-center border-b border-slate-800">
               <div>
-                <h1 className="font-extrabold text-base text-amber-400">PetroFlow ERP v6.0</h1>
-                <p className="text-[10px] text-emerald-400">● Cloudflare D1 Live SQL</p>
+                <h1 className="font-extrabold text-sm leading-tight text-amber-400">Petroleum Filling Station ERP</h1>
+                <p className="text-[10px] text-emerald-400">● v6.1 • Cloudflare D1 Live SQL</p>
               </div>
             </div>
             <nav className="flex-1 p-3 space-y-1">
@@ -1047,7 +1047,7 @@
                       {/* Branded Report Header */}
                       <div className="bg-slate-900 text-white rounded-xl p-5 flex flex-wrap items-start justify-between gap-4 border-b-4 border-amber-500">
                         <div>
-                          <p className="text-[11px] uppercase tracking-wider text-amber-400 font-bold">Official PetroFlow ERP Report</p>
+                          <p className="text-[11px] uppercase tracking-wider text-amber-400 font-bold">Official Petroleum Filling Station ERP Report</p>
                           <h3 className="text-xl font-extrabold mt-0.5">{reportData.companyName}</h3>
                           <p className="text-xs text-slate-300 mt-1">Scope: <strong className="text-white">{reportData.scope.label}</strong> • Period: <strong className="text-white">{reportData.scope.startDate} to {reportData.scope.endDate}</strong></p>
                         </div>
@@ -1189,7 +1189,7 @@
                       )}
 
                       <div className="pt-3 border-t text-[11px] text-slate-400 flex justify-between">
-                        <span>PetroFlow ERP • Developed by Coperbyte Technologies (Ibeju Lekki, Lagos • 08062852371)</span>
+                        <span>Petroleum Filling Station ERP • Developed by Coperbyte Technologies (Ibeju Lekki, Lagos • 08062852371)</span>
                         <span>{reportData.reportId}</span>
                       </div>
                     </div>
