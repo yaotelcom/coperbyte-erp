@@ -1,5 +1,5 @@
 /**
- * Petroleum Filling Station ERP v6.1 — Automatic Cron Backups + Staff Support & Reporting Line (Cloudflare D1 SQL)
+ * Petroleum Filling Station ERP v6.3 — Expenses Management + Module Manuals + Cron Backups + Support (Cloudflare D1 SQL)
  *   - Executive Management & Super Admin: Generate Reports for All Branches or Any Branch
  *   - Branch Manager: Strictly Scoped Report Generation for Assigned Branch Only
  *   - Per-user 16-byte random salt + PBKDF2-SHA256 (100k) + Server Pepper + Constant-Time Verify
@@ -22,21 +22,21 @@ const ROLE_PROFILES = {
     label: 'Super Admin (HQ)',
     scope: 'ALL',
     description: 'Full HQ control across all branches, reports, auto-backups, staff escalations, payroll, users, MFA, and licensing.',
-    tabs: ['dashboard', 'reports', 'branches', 'inventory', 'pumps', 'cement', 'hr', 'attendance', 'payroll', 'support', 'backups', 'security'],
-    capabilities: ['switch_branch', 'manage_branches', 'manage_users', 'manage_license', 'process_payroll', 'log_shifts', 'manage_cement', 'generate_reports', 'report_all_branches', 'manage_backups', 'manage_all_support'],
+    tabs: ['dashboard', 'reports', 'branches', 'inventory', 'pumps', 'cement', 'expenses', 'hr', 'attendance', 'payroll', 'support', 'backups', 'security'],
+    capabilities: ['switch_branch', 'manage_branches', 'manage_users', 'manage_license', 'process_payroll', 'log_shifts', 'manage_cement', 'generate_reports', 'report_all_branches', 'manage_backups', 'manage_all_support', 'approve_expenses'],
   },
   EXECUTIVE: {
     label: 'Executive Management',
     scope: 'ALL',
     description: 'Executive oversight across all branches with consolidated reports, backup downloads, and escalated staff reporting line.',
-    tabs: ['dashboard', 'reports', 'branches', 'inventory', 'pumps', 'cement', 'hr', 'attendance', 'payroll', 'support', 'backups'],
-    capabilities: ['switch_branch', 'generate_reports', 'report_all_branches', 'view_backups', 'manage_all_support'],
+    tabs: ['dashboard', 'reports', 'branches', 'inventory', 'pumps', 'cement', 'expenses', 'hr', 'attendance', 'payroll', 'support', 'backups'],
+    capabilities: ['switch_branch', 'generate_reports', 'report_all_branches', 'view_backups', 'manage_all_support', 'approve_expenses'],
   },
   BRANCH_MANAGER: {
     label: 'Branch Manager',
     scope: 'BRANCH',
     description: 'Full operational oversight, branch-only reports, and Level-1 staff support & reporting line for assigned branch.',
-    tabs: ['dashboard', 'reports', 'inventory', 'pumps', 'cement', 'hr', 'attendance', 'support'],
+    tabs: ['dashboard', 'reports', 'inventory', 'pumps', 'cement', 'expenses', 'hr', 'attendance', 'support'],
     capabilities: ['log_shifts', 'manage_cement', 'manage_branch_hr', 'generate_reports', 'manage_branch_support'],
   },
   PUMP_SUPERVISOR: {
@@ -57,8 +57,8 @@ const ROLE_PROFILES = {
     label: 'Accounts / Accountant',
     scope: 'ALL',
     description: 'Financial oversight across all branches: revenue reconciliation, cement settlements, payroll, reports, and financial support tickets.',
-    tabs: ['dashboard', 'reports', 'pumps', 'cement', 'payroll', 'support'],
-    capabilities: ['switch_branch', 'generate_reports', 'report_all_branches', 'process_payroll', 'manage_cement'],
+    tabs: ['dashboard', 'reports', 'pumps', 'cement', 'expenses', 'payroll', 'support'],
+    capabilities: ['switch_branch', 'generate_reports', 'report_all_branches', 'process_payroll', 'manage_cement', 'approve_expenses'],
   },
   HR_PAYROLL: {
     label: 'HR & Payroll Officer',
@@ -71,7 +71,7 @@ const ROLE_PROFILES = {
 
 const BACKUP_TABLES = [
   'licenses', 'license_payments', 'branches', 'tanks', 'shifts', 'deliveries',
-  'cement_stock', 'cement_sales', 'cement_restocks', 'employees', 'attendance',
+  'cement_stock', 'cement_sales', 'cement_restocks', 'expenses', 'employees', 'attendance',
   'payroll', 'support_tickets', 'support_comments', 'audit_logs'
 ];
 
@@ -520,6 +520,28 @@ async function ensureSchemaAndAdmin(db, env) {
         )`
       ).run();
     } catch (_) {}
+    try {
+      await db.prepare(
+        `CREATE TABLE IF NOT EXISTS expenses (
+          id TEXT PRIMARY KEY,
+          expense_no TEXT UNIQUE NOT NULL,
+          date TEXT NOT NULL,
+          branch_id TEXT NOT NULL,
+          category TEXT NOT NULL,
+          description TEXT NOT NULL,
+          vendor_payee TEXT NOT NULL,
+          amount REAL NOT NULL,
+          payment_method TEXT NOT NULL DEFAULT 'Cash',
+          receipt_ref TEXT,
+          status TEXT NOT NULL DEFAULT 'Pending',
+          recorded_by_id TEXT NOT NULL,
+          recorded_by_name TEXT NOT NULL,
+          approved_by TEXT,
+          approved_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`
+      ).run();
+    } catch (_) {}
     schemaChecked = true;
   }
 
@@ -572,7 +594,7 @@ async function runDatabaseBackup(db, env, backupType = 'Manual', actorName = 'Sy
   const backupId = `BKP-${new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)}-${Math.floor(100 + Math.random() * 900)}`;
   const payloadObj = {
     backupId,
-    app: 'Petroleum Filling Station ERP v6.1',
+    app: 'Petroleum Filling Station ERP v6.3',
     vendor: 'Coperbyte Technologies',
     backupType,
     createdBy: actorName,
@@ -1119,6 +1141,7 @@ export default {
         const cementStock = (await db.prepare(`SELECT * FROM cement_stock${whereBranch}`).bind(...bindArgs).all()).results;
         const cementSales = (await db.prepare(`SELECT * FROM cement_sales${whereBranch} ORDER BY date DESC, id DESC LIMIT 100`).bind(...bindArgs).all()).results;
         const cementRestocks = (await db.prepare(`SELECT * FROM cement_restocks${whereBranch} ORDER BY date DESC, id DESC LIMIT 50`).bind(...bindArgs).all()).results;
+        const expenses = (await db.prepare(`SELECT * FROM expenses${whereBranch} ORDER BY date DESC, id DESC LIMIT 150`).bind(...bindArgs).all()).results;
         const employees = (await db.prepare(`SELECT * FROM employees${whereBranch}`).bind(...bindArgs).all()).results;
         const attendance = (await db.prepare('SELECT * FROM attendance').all()).results;
         const payroll = (await db.prepare('SELECT * FROM payroll').all()).results;
@@ -1176,7 +1199,7 @@ export default {
           securityStatus,
           license,
           licenseExpired: license ? isLicenseExpired(license) : false,
-          data: { branches, tanks, shifts, deliveries, cementStock, cementSales, cementRestocks, employees, attendance, payroll, users, auditLogs, myDevices, allDevices, licensePayments, supportTickets, supportComments, backups, backupSettings },
+          data: { branches, tanks, shifts, deliveries, cementStock, cementSales, cementRestocks, expenses, employees, attendance, payroll, users, auditLogs, myDevices, allDevices, licensePayments, supportTickets, supportComments, backups, backupSettings },
         });
       }
 
@@ -1633,6 +1656,79 @@ export default {
         return json({ ok: true });
       }
 
+      // --- EXPENSES: RECORD NEW OPERATING EXPENSE ---
+      if (path === '/api/expenses' && request.method === 'POST') {
+        if (!allowedTabs.includes('expenses')) return json({ ok: false, error: 'Forbidden.' }, 403);
+        const b = await request.json();
+        const branchId = scopedBranch || b.branchId || 'ALL';
+        const amount = Number(b.amount || 0);
+        const category = String(b.category || 'Miscellaneous').trim();
+        const description = String(b.description || '').trim();
+        const vendorPayee = String(b.vendorPayee || '').trim();
+        const paymentMethod = String(b.paymentMethod || 'Cash').trim();
+        const receiptRef = String(b.receiptRef || '').trim();
+        const date = String(b.date || new Date().toISOString().slice(0, 10)).trim();
+
+        if (!description || !vendorPayee || amount <= 0) {
+          return json({ ok: false, error: 'Description, vendor/payee, and a valid amount (> 0) are required.' }, 400);
+        }
+
+        const canAutoApprove = userProfile.capabilities.includes('approve_expenses');
+        const initialStatus = canAutoApprove && ['Approved', 'Paid'].includes(b.status) ? b.status : 'Pending';
+        const approvedBy = initialStatus !== 'Pending' ? `${user.name} (${userProfile.roleLabel})` : null;
+        const approvedAt = initialStatus !== 'Pending' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
+        const id = `exp-${Date.now()}-${Math.floor(Math.random() * 999)}`;
+        const expenseNo = `EXP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        await db.prepare(
+          `INSERT INTO expenses (id, expense_no, date, branch_id, category, description, vendor_payee, amount, payment_method, receipt_ref, status, recorded_by_id, recorded_by_name, approved_by, approved_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, expenseNo, date, branchId, category, description, vendorPayee, amount, paymentMethod, receiptRef, initialStatus, user.id, user.name, approvedBy, approvedAt).run();
+
+        await logAudit(db, user, 'Expense Recorded', `${expenseNo} (${category} • NGN ${amount}) at ${branchId} [${initialStatus}]`);
+        return json({ ok: true, id, expenseNo });
+      }
+
+      // --- EXPENSES: APPROVE, REJECT, OR MARK PAID (Super Admin, Executive, Accountant) ---
+      if (path === '/api/expenses/status' && request.method === 'POST') {
+        if (!userProfile.capabilities.includes('approve_expenses')) {
+          return json({ ok: false, error: 'Only Super Admin, Executive Management, or Accounts can approve/pay expenses.' }, 403);
+        }
+        const { id, status } = await request.json();
+        if (!['Pending', 'Approved', 'Paid', 'Rejected'].includes(status)) {
+          return json({ ok: false, error: 'Invalid expense status.' }, 400);
+        }
+        const exp = await db.prepare('SELECT * FROM expenses WHERE id = ?').bind(String(id || '')).first();
+        if (!exp) return json({ ok: false, error: 'Expense not found.' }, 404);
+
+        await db.prepare(
+          "UPDATE expenses SET status = ?, approved_by = ?, approved_at = datetime('now') WHERE id = ?"
+        ).bind(status, `${user.name} (${userProfile.roleLabel})`, exp.id).run();
+
+        await logAudit(db, user, `Expense ${status}`, `${exp.expense_no} (NGN ${exp.amount}) marked ${status}`);
+        return json({ ok: true });
+      }
+
+      // --- SUPER ADMIN: EDIT EXPENSE ---
+      if (path === '/api/expenses/update' && request.method === 'POST') {
+        if (user.role !== 'SUPER_ADMIN') return json({ ok: false, error: 'Super Admin only.' }, 403);
+        const b = await request.json();
+        await db.prepare(
+          'UPDATE expenses SET date = ?, branch_id = ?, category = ?, description = ?, vendor_payee = ?, amount = ?, payment_method = ?, receipt_ref = ?, status = ? WHERE id = ?'
+        ).bind(b.date, b.branchId, b.category, b.description, b.vendorPayee, Number(b.amount), b.paymentMethod, b.receiptRef || '', b.status || 'Pending', b.id).run();
+        await logAudit(db, user, 'Expense Edited', `Edited expense ${b.id} (NGN ${b.amount})`);
+        return json({ ok: true });
+      }
+
+      // --- SUPER ADMIN: DELETE EXPENSE ---
+      if (path === '/api/expenses/delete' && request.method === 'POST') {
+        if (user.role !== 'SUPER_ADMIN') return json({ ok: false, error: 'Super Admin only.' }, 403);
+        const { id } = await request.json();
+        await db.prepare('DELETE FROM expenses WHERE id = ?').bind(String(id || '')).run();
+        await logAudit(db, user, 'Expense Deleted', `Deleted expense ${id}`);
+        return json({ ok: true });
+      }
+
       // --- REPORTS: Role-Scoped Report Generation (Executive/Admin = All or Single Branch; Branch Manager = Own Branch ONLY) ---
       if (path === '/api/reports/generate' && request.method === 'POST') {
         if (!allowedTabs.includes('reports')) {
@@ -1640,7 +1736,7 @@ export default {
         }
 
         const body = await request.json();
-        const reportType = ['full', 'fuel', 'cement', 'hr_payroll'].includes(body.reportType) ? body.reportType : 'full';
+        const reportType = ['full', 'fuel', 'cement', 'expenses', 'hr_payroll'].includes(body.reportType) ? body.reportType : 'full';
         const startDate = String(body.startDate || '').trim();
         const endDate = String(body.endDate || '').trim();
 
@@ -1689,6 +1785,7 @@ export default {
         const cementStock = (await db.prepare(`SELECT * FROM cement_stock${brOnly.where}`).bind(...brOnly.params).all()).results;
         const cementSales = (await db.prepare(`SELECT * FROM cement_sales${brDate.where} ORDER BY date DESC, id DESC`).bind(...brDate.params).all()).results;
         const cementRestocks = (await db.prepare(`SELECT * FROM cement_restocks${brDate.where} ORDER BY date DESC, id DESC`).bind(...brDate.params).all()).results;
+        const expenses = (await db.prepare(`SELECT * FROM expenses${brDate.where} ORDER BY date DESC, id DESC`).bind(...brDate.params).all()).results;
         const employees = (await db.prepare(`SELECT * FROM employees${brOnly.where}`).bind(...brOnly.params).all()).results;
         const attendanceRows = (await db.prepare('SELECT * FROM attendance').all()).results;
         const payrollRows = (await db.prepare('SELECT * FROM payroll').all()).results;
@@ -1715,6 +1812,11 @@ export default {
         const cementRestockCost = cementRestocks.reduce((s, r) => s + Number(r.total_cost || 0), 0);
         const cementBagsInStock = cementStock.reduce((s, r) => s + Number(r.bags_in_stock || 0), 0);
         const lowCement = cementStock.filter((c) => Number(c.bags_in_stock) <= Number(c.min_bags));
+
+        // Compute Operating Expenses Metrics
+        const approvedExpenses = expenses.filter((e) => e.status === 'Approved' || e.status === 'Paid');
+        const totalExpenses = approvedExpenses.reduce((s, r) => s + Number(r.amount || 0), 0);
+        const pendingExpenses = expenses.filter((e) => e.status === 'Pending').reduce((s, r) => s + Number(r.amount || 0), 0);
 
         // Compute HR & Payroll Metrics
         const staffPayroll = employees.map((emp) => {
@@ -1757,6 +1859,7 @@ export default {
           const bSales = cementSales.filter((s) => s.branch_id === br.id);
           const bStock = cementStock.filter((c) => c.branch_id === br.id);
           const bStaff = staffPayroll.filter((e) => e.branchId === br.id);
+          const bExpenses = approvedExpenses.filter((e) => e.branch_id === br.id).reduce((s, r) => s + Number(r.amount || 0), 0);
           const bFuelRev = bShifts.reduce((s, r) => s + Number(r.revenue || 0), 0);
           const bCemRev = bSales.reduce((s, r) => s + Number(r.total_amount || 0), 0);
           return {
@@ -1773,6 +1876,7 @@ export default {
             cementReceivables: bSales.reduce((s, r) => s + Number(r.balance_due || 0), 0),
             bagsInStock: bStock.reduce((s, r) => s + Number(r.bags_in_stock || 0), 0),
             combinedRevenue: bFuelRev + bCemRev,
+            expenses: bExpenses,
             staffCount: bStaff.length,
             netPayroll: bStaff.reduce((s, r) => s + r.netPay, 0),
           };
@@ -1822,6 +1926,9 @@ export default {
               cementBagsInStock,
               lowCementCount: lowCement.length,
               staffCount: staffPayroll.length,
+              totalExpenses,
+              pendingExpenses,
+              netOperatingProfit: (fuelRevenue + cementRevenue) - totalExpenses - totalNetPayroll,
               totalGrossPayroll,
               totalNetPayroll,
               attendanceSummary,
@@ -1832,6 +1939,7 @@ export default {
             deliveries: deliveries.map((d) => ({ ...d, branchName: branchNameMap[d.branch_id] || d.branch_id })),
             cementStock: cementStock.map((c) => ({ ...c, branchName: branchNameMap[c.branch_id] || c.branch_id })),
             cementSales: cementSales.map((s) => ({ ...s, branchName: branchNameMap[s.branch_id] || s.branch_id })),
+            expenses: expenses.map((e) => ({ ...e, branchName: e.branch_id === 'ALL' ? 'HQ / All Branches' : (branchNameMap[e.branch_id] || e.branch_id) })),
             staffPayroll,
           },
         });
@@ -1986,7 +2094,7 @@ export default {
 
         const parsed = JSON.parse(row.payload_json);
         const tables = parsed.tables || {};
-        const restoreOrder = ['branches', 'tanks', 'shifts', 'deliveries', 'cement_stock', 'cement_sales', 'cement_restocks', 'employees', 'attendance', 'payroll', 'support_tickets', 'support_comments'];
+        const restoreOrder = ['branches', 'tanks', 'shifts', 'deliveries', 'cement_stock', 'cement_sales', 'cement_restocks', 'expenses', 'employees', 'attendance', 'payroll', 'support_tickets', 'support_comments'];
         let restoredRows = 0;
 
         for (const tbl of restoreOrder) {

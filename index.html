@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Petroleum Filling Station ERP v6.1 — Production ERP (Cloudflare D1)</title>
+  <title>Petroleum Filling Station ERP v6.3 — Production ERP &amp; Expenses</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -53,6 +53,18 @@
       DANGOTE_FALCON: { name: 'Dangote Falcon (32.5R)', wholesaleNGN: 7800, retailNGN: 8300, badge: 'bg-slate-200 text-slate-800' },
     };
 
+    const EXPENSE_CATEGORIES = [
+      'Generator Diesel / Power',
+      'Pump & Equipment Maintenance',
+      'Security & Safety',
+      'Station Utilities (Water / NEPA)',
+      'Logistics & Transport',
+      'Office & Admin Supplies',
+      'Regulatory & Permits (NMDPRA / Tax)',
+      'Staff Welfare',
+      'Miscellaneous',
+    ];
+
     const ROLE_BADGES = {
       SUPER_ADMIN: 'bg-purple-100 text-purple-800',
       EXECUTIVE: 'bg-rose-100 text-rose-800',
@@ -61,6 +73,202 @@
       CEMENT_OFFICER: 'bg-indigo-100 text-indigo-800',
       ACCOUNTANT: 'bg-teal-100 text-teal-800',
       HR_PAYROLL: 'bg-emerald-100 text-emerald-800',
+    };
+
+    const MODULE_MANUALS = {
+      dashboard: {
+        title: 'Executive & Branch Dashboard',
+        audience: 'All Operational & Management Roles',
+        summary: 'Real-time overview of combined Fuel + Cement revenue, active branches, cement bag inventory, and net monthly payroll.',
+        steps: [
+          'Check the top-left Branch Scope selector: HQ roles (Super Admin, Executive, Accountant) can switch between "All Branches (HQ)" or any single station. Branch staff automatically see only their assigned branch.',
+          'Switch currency anytime using the ₦ NGN / $ USD toggle at the top right.',
+          'Use the quick-action buttons (+ Log Pump Shift, + Cement Sale, Generate Report) to jump straight into daily entries.',
+          'Review KPI totals at the start and end of every shift to spot revenue drops or low inventory early.',
+        ],
+        tips: [
+          'All numbers on the Dashboard update live from Cloudflare D1 SQL immediately after any shift, delivery, or sale is saved.',
+          'Click your name card at the bottom-left sidebar anytime to view your role permissions, change your password, or manage your registered devices.',
+        ],
+      },
+      reports: {
+        title: 'Reports & Export Module',
+        audience: 'Super Admin, Executive Management, Accountant & Branch Manager',
+        summary: 'Generate live operational and financial reports with Print/PDF and Excel CSV export.',
+        steps: [
+          'Select your Branch Scope: Executives, Accountants, and Super Admins can select "All Branches (Consolidated HQ)" or any single station. Branch Managers are automatically locked to their assigned branch.',
+          'Choose a Report Type: Full Comprehensive, Fuel Station & Tank, Cement Wholesale & Retail, or HR/Attendance/Payroll.',
+          'Pick a Start Date and End Date—or click a quick preset (All Time, This Month, Last 7 Days, Today).',
+          'Click "Generate Live Report" to pull live totals from Cloudflare D1.',
+          'Click "Export CSV" to download for Microsoft Excel, or "Print / Save PDF" for a clean branded printout.',
+        ],
+        tips: [
+          'Consolidated All-Branch reports automatically include a side-by-side Per-Branch Performance Comparison table.',
+          'Every generated report receives a unique RPT-YYYYMMDD-XXXX reference ID logged in the security audit trail.',
+        ],
+      },
+      branches: {
+        title: 'Branches & Station Setup',
+        audience: 'Super Admin (Create/Edit) & Executive Management (View)',
+        summary: 'Manage filling station locations, station managers, pump counts, and licensed branch quotas.',
+        steps: [
+          'Review active stations and compare against your licensed branch limit shown in the heading (e.g., 4/50).',
+          'To open a new station, click "+ Add Branch" and enter Branch Name, Code (e.g., PF-PH-05), City, Pumps Count, Address, Manager Name, and Phone.',
+          'Click "Create Branch"—the system automatically provisions default PMS and AGO underground tanks plus a Cement Shed for the new branch.',
+          'Super Admins can click "Edit" on any branch card to update manager contact details, pump counts, or set status (Operational, Maintenance, Inactive).',
+        ],
+        tips: [
+          'Branch creation respects your active license tier (Trial: 2, Standard: 5, Enterprise: 50). Upgrade your license in Users, Roles & License if you reach the limit.',
+        ],
+      },
+      inventory: {
+        title: 'Fuel Tanks & Tanker Deliveries',
+        audience: 'Super Admin, Executive, Branch Manager & Pump Supervisor',
+        summary: 'Monitor underground tank levels (PMS, AGO, DPK, LPG), receive bulk tanker deliveries, and respond to low-stock alerts.',
+        steps: [
+          'Check each tank progress bar daily. Tanks highlighted with a red border have fallen to or below their minimum alert threshold.',
+          'When a fuel tanker arrives, verify the physical waybill and dipstick reading, then click "+ Record Tanker Delivery".',
+          'Select the destination Tank, enter Supplier, Waybill No., Truck Plate, Volume (Liters), and Cost per Liter, then click "Confirm Delivery".',
+          'Super Admins can click "Edit" on any tank card to calibrate capacity, adjust dipstick level, or update the low-alert threshold.',
+        ],
+        tips: [
+          'Tank levels deduct automatically every time a Pump Shift is logged—never manually subtract shift sales from a tank.',
+        ],
+      },
+      pumps: {
+        title: 'Pump Shifts & Forecourt Sales',
+        audience: 'Super Admin, Executive, Accountant, Branch Manager & Pump Supervisor',
+        summary: 'Record Morning/Evening pump meter closings, reconcile cash and POS/transfers, and automatically track attendant shortages.',
+        steps: [
+          'At the end of each shift, click "+ Log Pump Shift".',
+          'Select the Branch, Fuel Type (PMS, AGO, DPK, LPG), Pump name, Shift (Morning/Evening), and Attendant.',
+          'Enter the Opening Meter and Closing Meter readings from the pump totalizer, plus actual Cash Collected and POS/Transfer received.',
+          'Click "Save Shift & Update Tank". The app automatically calculates Liters Sold, Expected Revenue, deducts the underground tank, and posts any cash shortage to the attendant\'s payroll.',
+          'Super Admins can click "Edit" to fix a meter entry (totals recalculate automatically) or "Del" to remove a duplicate entry.',
+        ],
+        tips: [
+          'Always verify that Closing Meter is greater than Opening Meter before saving.',
+          'Any shortage (Expected Revenue minus Cash + POS) is highlighted in red and automatically deducted in Monthly Payroll.',
+        ],
+      },
+      cement: {
+        title: 'Cement Wholesale & Retail Depot',
+        audience: 'Super Admin, Executive, Accountant, Branch Manager & Cement Officer',
+        summary: 'Manage Dangote, BUA, and Lafarge cement shed stock, record Wholesale/Retail sales, track credit balances, and print invoices.',
+        steps: [
+          'Check the top shed cards for current bags in stock per brand and branch.',
+          'To sell cement, click "+ New Cement Sale", choose Wholesale or Retail, select Branch and Brand, enter Customer Name, Bags, Unit Price, Amount Paid, and Payment Method, then click "Complete Sale".',
+          'For partial or credit sales, the system automatically tracks Balance Due. When the customer pays the balance, click the green "Settle" button on their invoice row.',
+          'Click "Invoice" on any row to preview and print an official customer invoice.',
+          'When a cement trailer arrives, click "+ Offload Trailer", enter waybill, truck plate, bags, and unit cost to replenish shed inventory.',
+        ],
+        tips: [
+          'Super Admins can click "Edit" on any shed card to adjust physical stock count or click "Edit"/"Del" on any sale row.',
+        ],
+      },
+      expenses: {
+        title: 'Operating Expenses & Approvals',
+        audience: 'Super Admin, Executive Management, Accountant & Branch Manager',
+        summary: 'Record station & HQ operating expenses, route branch claims for HQ/Accounts approval, and track net operating profit.',
+        steps: [
+          'Click "+ Record Expense" to log a station or HQ expense (e.g., generator diesel, pump repair, utilities, permits, or logistics).',
+          'Select the Date, Branch, Expense Category, Vendor / Payee, Amount (NGN), Payment Method, and optional Receipt/Voucher Reference.',
+          'Branch Manager submissions automatically enter "Pending" status for review by Accounts, Executive Management, or Super Admin.',
+          'Super Admins, Executives, and Accountants can click "Approve", "Mark Paid", or "Reject" directly on any Pending or Approved row.',
+          'Super Admins can click "Edit" or "Del" on any expense record to correct amounts or remove duplicates.',
+        ],
+        tips: [
+          'Only Approved and Paid expenses are deducted from Combined Revenue in the Executive & Branch Reports.',
+          'Always attach a physical receipt number or bank transfer reference in the Receipt Ref field for audit traceability.',
+        ],
+      },
+      hr: {
+        title: 'HR & Staff Directory',
+        audience: 'Super Admin, Executive, Branch Manager & HR/Payroll Officer',
+        summary: 'Onboard employees, manage branch assignments, bank details, base salaries, and monthly allowances.',
+        steps: [
+          'Click "+ Onboard Employee" to register a new staff member.',
+          'Enter Full Name, Role, Department (Forecourt, Cement Sales, Operations, Finance), Assigned Branch, Base Salary (NGN), Monthly Allowance (NGN), and Bank Account Details.',
+          'Click "Save Employee". The system automatically generates a PF-XXX employee code and initializes their Attendance and Payroll records.',
+          'Super Admins can click "Edit" on any staff row to adjust salary, bank details, branch transfer, or employment status (Active, Suspended, Exited).',
+        ],
+        tips: [
+          'Always onboard pump attendants in HR Directory first so their names appear in the Pump Shift dropdown for accurate shortage tracking.',
+        ],
+      },
+      attendance: {
+        title: 'Daily Attendance Roster',
+        audience: 'Super Admin, Executive, Branch Manager, Pump Supervisor & HR/Payroll Officer',
+        summary: 'Mark daily staff attendance across stations in one click.',
+        steps: [
+          'Open the Attendance tab at shift handover or start of business.',
+          'For each staff member listed, click one of the four status buttons: Present, Late, Absent, or On Leave.',
+          'The selected status highlights in green and saves immediately to Cloudflare D1.',
+        ],
+        tips: [
+          'Attendance counts automatically feed into the HR, Attendance & Payroll executive report.',
+        ],
+      },
+      payroll: {
+        title: 'Monthly Payroll & Payslips',
+        audience: 'Super Admin, Executive, Accountant & HR/Payroll Officer',
+        summary: 'Review monthly earnings, automatic 8% Pension, 7% PAYE Tax, forecourt shortage deductions, process payouts, and print payslips.',
+        steps: [
+          'Review each employee\'s Gross Pay (Base + Allowance + Overtime), Shortage Deductions (auto-populated from Pump Shifts), and Net Pay.',
+          'Super Admins can click "Edit" on any employee row to add Overtime bonuses, adjust Shortage Deductions, or toggle Paid/Pending status.',
+          'Click "View" on any row to preview and print an official employee payslip.',
+          'Once bank salaries are disbursed, click "Process & Mark All Paid" to mark the payroll cycle Paid.',
+        ],
+        tips: [
+          'Formula: Net Pay = (Base Salary + Allowance + Overtime) - 8% Pension (on Base) - 7% PAYE Tax (on Gross) - Forecourt Shortages.',
+        ],
+      },
+      support: {
+        title: 'Staff Support & Reporting Line',
+        audience: 'All 7 Roles (Branch Staff to Super Admin HQ)',
+        summary: 'Submit operational faults, fuel/cement variances, HR/IT queries, and escalate incidents up the official management reporting line.',
+        steps: [
+          'Click "+ Submit Support Ticket / Report" to log a new issue.',
+          'Choose the Category (Pump Fault, Fuel/Tank Variance, Cement Issue, HR/Payroll, IT Support, Security/Incident) and Priority (Low, Medium, High, Critical).',
+          'Select who to Report To along the chain (Level 2: Branch Manager -> Level 3: Accounts / HR / Executive -> Level 4: Super Admin HQ).',
+          'Click "Open Thread" on any ticket to post follow-up comments.',
+          'Managers and supervisors can update ticket Status (In Progress, Escalated, Resolved, Closed), add a Resolution Note, or re-route the ticket up to the next management level.',
+        ],
+        tips: [
+          'Use the status filter pills (Open, In Progress, Escalated, Resolved) to focus on urgent unresolved incidents first.',
+        ],
+      },
+      backups: {
+        title: 'Automatic Database Backups & Recovery',
+        audience: 'Super Admin (Full Control) & Executive Management (Download)',
+        summary: 'Manage daily automatic Cloudflare Cron snapshots (02:00 UTC / 03:00 WAT), download JSON backups, and restore operational data.',
+        steps: [
+          'Check the top-left status card to verify Automatic Cron Schedule is Enabled and review the Last Backup timestamp.',
+          'Super Admins can adjust the retention policy (keep 3 to 60 snapshots) or pause/enable daily scheduling under Auto-Backup Policy and click "Save Policy".',
+          'Click "Run Manual Backup Now" before making major data changes or month-end closings.',
+          'Click "Download JSON" on any snapshot to save an offline archive copy to your computer.',
+          'In an emergency, Super Admins can click "Restore" on a snapshot to restore all operational tables from that point in time.',
+        ],
+        tips: [
+          'Cloudflare D1 also keeps 30-day Time Travel recovery in your Cloudflare Dashboard as a second layer of protection.',
+        ],
+      },
+      security: {
+        title: 'Users, Roles, Devices, MFA & License',
+        audience: 'Super Admin (HQ) Only',
+        summary: 'Create staff profiles (Email or Phone), assign Role Profiles, reset passwords, manage registered devices, and renew licenses.',
+        steps: [
+          'Check the top 3 status cards to confirm Password Encryption, Email OTP (Resend), and Phone SMS OTP (Termii) are active.',
+          'Click "+ Create User Profile" to add staff using Email, Phone Number, or Both, and assign one of the 7 Role Profiles.',
+          'Click "Edit Role" on any user to update their name, contact, role, branch, MFA toggle, or Active/Disabled status.',
+          'Click "Reset Password" on any user to generate a temporary password, immediately revoke their active sessions, and require a password change on next login.',
+          'Monitor the "Registered Access Devices" table—every new device requires OTP confirmation. Click "Revoke" on any lost/unauthorized device to block it instantly.',
+          'To upgrade from a 30-Day Trial to Standard/Enterprise, submit your bank transfer proof under Upgrade/Renew Paid License; once Coperbyte Technologies verifies the bank transfer, click "Generate Key".',
+        ],
+        tips: [
+          'Keep MFA enabled for all management and finance accounts, and review the Security Audit Log weekly.',
+        ],
+      },
     };
 
     async function api(path, options = {}) {
@@ -130,6 +338,8 @@
       const [activeTicket, setActiveTicket] = useState(null);
       const [ticketFilter, setTicketFilter] = useState('ALL');
       const [backupRunning, setBackupRunning] = useState(false);
+      const [manualTab, setManualTab] = useState(null); // null when closed, or module id string when open
+      const [expenseFilter, setExpenseFilter] = useState('ALL');
       const [payslipEmp, setPayslipEmp] = useState(null);
       const [invoiceSale, setInvoiceSale] = useState(null);
 
@@ -699,7 +909,7 @@
       }
 
       // MAIN AUTHENTICATED APP
-      const { branches, tanks, shifts, cementStock, cementSales, employees, attendance, payroll, users, auditLogs, myDevices = [], allDevices = [], licensePayments = [], supportTickets = [], supportComments = [], backups = [], backupSettings = null } = data;
+      const { branches, tanks, shifts, cementStock, cementSales, expenses = [], employees, attendance, payroll, users, auditLogs, myDevices = [], allDevices = [], licensePayments = [], supportTickets = [], supportComments = [], backups = [], backupSettings = null } = data;
       const getBranchName = (id) => id === 'ALL' ? 'All Branches (HQ)' : (branches.find((b) => b.id === id)?.name || id);
       const effBranch = user.branchId === 'ALL' ? selectedBranchId : user.branchId;
       const byBranch = (arr) => effBranch === 'ALL' ? arr : arr.filter((x) => x.branch_id === effBranch);
@@ -709,6 +919,7 @@
       const fCementStock = byBranch(cementStock);
       const fCementSales = byBranch(cementSales);
       const fEmployees = byBranch(employees);
+      const fExpenses = effBranch === 'ALL' ? expenses : expenses.filter((x) => x.branch_id === effBranch);
 
       const attMap = Object.fromEntries(attendance.map((a) => [a.employee_id, a.status]));
       const payMap = Object.fromEntries(payroll.map((p) => [p.employee_id, p]));
@@ -726,6 +937,8 @@
       const cemRev = fCementSales.reduce((a, s) => a + Number(s.total_amount || 0), 0);
       const totalBags = fCementStock.reduce((a, c) => a + Number(c.bags_in_stock || 0), 0);
       const totalNetPayroll = fEmployees.reduce((a, e) => a + calcPay(e).net, 0);
+      const totalApprovedExpenses = fExpenses.filter((x) => x.status === 'Approved' || x.status === 'Paid').reduce((a, x) => a + Number(x.amount || 0), 0);
+      const canApproveExpenses = Boolean(user.capabilities?.includes('approve_expenses'));
 
       const submitForm = async (endpoint, payload, successMsg) => {
         try {
@@ -793,7 +1006,10 @@
         lines.push(`"Cement Bags Sold",${s.cementBagsSold}`);
         lines.push(`"Cement Receivables (NGN)",${s.cementReceivables}`);
         lines.push(`"Active Staff Count",${s.staffCount}`);
+        lines.push(`"Approved/Paid Expenses (NGN)",${s.totalExpenses || 0}`);
+        lines.push(`"Pending Expenses (NGN)",${s.pendingExpenses || 0}`);
         lines.push(`"Total Net Payroll (NGN)",${s.totalNetPayroll}`);
+        lines.push(`"Net Operating Profit (NGN)",${s.netOperatingProfit || 0}`);
         lines.push('');
 
         if (r.scope.isAllBranches && r.branchBreakdown.length > 0) {
@@ -819,6 +1035,15 @@
           lines.push('"Date","Invoice","Branch","Channel","Customer","Brand","Bags","Total (NGN)","Balance Due (NGN)","Status"');
           r.cementSales.forEach((cs) => {
             lines.push(`"${cs.date}","${cs.invoice_no}","${cs.branchName}","${cs.sale_type}","${cs.customer_name}","${cs.brand}",${cs.bags},${cs.total_amount},${cs.balance_due},"${cs.status}"`);
+          });
+          lines.push('');
+        }
+
+        if ((r.reportType === 'full' || r.reportType === 'expenses') && (r.expenses || []).length > 0) {
+          lines.push('"OPERATING EXPENSES LEDGER"');
+          lines.push('"Date","Expense No","Branch","Category","Vendor/Payee","Description","Method","Amount (NGN)","Status"');
+          r.expenses.forEach((ex) => {
+            lines.push(`"${ex.date}","${ex.expense_no}","${ex.branchName}","${ex.category}","${ex.vendor_payee}","${String(ex.description).replace(/"/g, "'")}","${ex.payment_method}",${ex.amount},"${ex.status}"`);
           });
           lines.push('');
         }
@@ -871,6 +1096,7 @@
         { id: 'inventory', label: 'Fuel Tanks' },
         { id: 'pumps', label: 'Pump Shifts' },
         { id: 'cement', label: 'Cement Depot' },
+        { id: 'expenses', label: 'Expenses' },
         { id: 'hr', label: 'HR Directory' },
         { id: 'attendance', label: 'Attendance' },
         { id: 'payroll', label: 'Payroll' },
@@ -888,7 +1114,7 @@
             <div className="h-16 px-4 flex items-center border-b border-slate-800">
               <div>
                 <h1 className="font-extrabold text-sm leading-tight text-amber-400">Petroleum Filling Station ERP</h1>
-                <p className="text-[10px] text-emerald-400">● v6.1 • Cloudflare D1 Live SQL</p>
+                <p className="text-[10px] text-emerald-400">● v6.3 • Cloudflare D1 Live SQL</p>
               </div>
             </div>
             <nav className="flex-1 p-3 space-y-1">
@@ -922,7 +1148,14 @@
                 )}
                 {toast && <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">{toast}</span>}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
+                <button
+                  onClick={() => setManualTab(activeTab)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold transition"
+                  title="Open Step-by-Step Operational Manual for this module"
+                >
+                  ? Module Manual
+                </button>
                 <button onClick={() => setModal('profile')} className={`px-2.5 py-1 rounded-full text-xs font-bold ${ROLE_BADGES[user.role] || 'bg-slate-100'}`}>
                   {user.roleLabel}
                 </button>
@@ -933,7 +1166,23 @@
               </div>
             </header>
 
-            <main className={`${(invoiceSale || payslipEmp) ? "no-print" : ""} flex-1 p-6 max-w-7xl w-full mx-auto space-y-6`}>
+            <main className={`${(invoiceSale || payslipEmp || manualTab) ? "no-print" : ""} flex-1 p-6 max-w-7xl w-full mx-auto space-y-6`}>
+              {MODULE_MANUALS[activeTab] && (
+                <div className="no-print bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold text-[10px] uppercase shrink-0">Guide</span>
+                    <p className="text-amber-950 truncate">
+                      <strong>{MODULE_MANUALS[activeTab].title}:</strong> {MODULE_MANUALS[activeTab].summary}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setManualTab(activeTab)}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold text-[11px] shrink-0"
+                  >
+                    Open Step-by-Step Manual &rarr;
+                  </button>
+                </div>
+              )}
               {activeTab === 'dashboard' && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -946,6 +1195,7 @@
                       )}
                       {user.allowedTabs.includes('pumps') && <button onClick={() => setModal('shift')} className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm">+ Log Pump Shift</button>}
                       {user.allowedTabs.includes('cement') && <button onClick={() => setModal('cementSale')} className="px-3.5 py-2 rounded-lg bg-slate-900 text-white font-bold text-sm">+ Cement Sale</button>}
+                      {user.allowedTabs.includes('expenses') && <button onClick={() => setModal('expense')} className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">+ Record Expense</button>}
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1003,6 +1253,7 @@
                             <option value="full">Full Comprehensive Report</option>
                             <option value="fuel">Fuel Station &amp; Tank Report</option>
                             <option value="cement">Cement Wholesale &amp; Retail Report</option>
+                            <option value="expenses">Operating Expenses &amp; Net Margin Report</option>
                             <option value="hr_payroll">HR, Attendance &amp; Payroll Report</option>
                           </select>
                         </div>
@@ -1168,6 +1419,27 @@
                               </table>
                             </div>
                           ) : <p className="text-xs text-slate-500">No cement sales logged in this period.</p>}
+                        </div>
+                      )}
+
+                      {/* Operating Expenses Section */}
+                      {(reportData.reportType === 'full' || reportData.reportType === 'expenses') && (
+                        <div className="space-y-3">
+                          <h4 className="font-bold text-sm text-slate-900 uppercase tracking-wider border-b pb-1.5">
+                            Operating Expenses ({(reportData.expenses || []).length} entries • Approved/Paid: {fmtMoney(reportData.summary.totalExpenses || 0)} • Net Profit: {fmtMoney(reportData.summary.netOperatingProfit || 0)})
+                          </h4>
+                          {(reportData.expenses || []).length > 0 ? (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-xs text-left border">
+                                <thead className="bg-slate-100 text-slate-600 uppercase"><tr><th className="p-2">Date / Ref</th><th className="p-2">Branch</th><th className="p-2">Category</th><th className="p-2">Vendor / Description</th><th className="p-2 text-right">Amount</th><th className="p-2 text-center">Status</th></tr></thead>
+                                <tbody className="divide-y">
+                                  {reportData.expenses.map((ex) => (
+                                    <tr key={ex.id}><td className="p-2 font-mono">{ex.date} • {ex.expense_no}</td><td className="p-2">{ex.branchName}</td><td className="p-2">{ex.category}</td><td className="p-2"><strong>{ex.vendor_payee}</strong> — {ex.description}</td><td className="p-2 text-right font-bold text-rose-700">{fmtMoney(ex.amount)}</td><td className="p-2 text-center">{ex.status}</td></tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : <p className="text-xs text-slate-500">No operating expenses logged in this period.</p>}
                         </div>
                       )}
 
@@ -1796,6 +2068,124 @@
                   </div>
                 </>
               )}
+
+              {activeTab === 'expenses' && (() => {
+                const filteredExp = expenseFilter === 'ALL' ? fExpenses : fExpenses.filter((e) => e.status === expenseFilter);
+                const pendingList = fExpenses.filter((e) => e.status === 'Pending');
+                const pendingAmt = pendingList.reduce((a, x) => a + Number(x.amount || 0), 0);
+                const paidAmt = fExpenses.filter((e) => e.status === 'Paid').reduce((a, x) => a + Number(x.amount || 0), 0);
+                const netPos = (fuelRev + cemRev) - totalApprovedExpenses;
+                const expBadge = {
+                  Pending: 'bg-amber-100 text-amber-900',
+                  Approved: 'bg-blue-100 text-blue-800',
+                  Paid: 'bg-emerald-100 text-emerald-800',
+                  Rejected: 'bg-red-100 text-red-700',
+                };
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-2xl font-bold">Operating Expenses &amp; Approvals</h2>
+                        <p className="text-xs text-slate-500">Track generator fuel, pump repairs, utilities, permits, and station spend with HQ approval controls.</p>
+                      </div>
+                      <button onClick={() => setModal('expense')} className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-sm">
+                        + Record Expense
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="bg-white p-4 rounded-xl border shadow-sm">
+                        <p className="text-xs font-bold uppercase text-rose-700">Approved &amp; Paid Spend</p>
+                        <p className="text-2xl font-extrabold mt-1">{fmtMoney(totalApprovedExpenses)}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Paid Out: {fmtMoney(paidAmt)}</p>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border shadow-sm">
+                        <p className="text-xs font-bold uppercase text-amber-800">Pending Approval</p>
+                        <p className="text-2xl font-extrabold mt-1">{fmtMoney(pendingAmt)}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{pendingList.length} pending claim(s)</p>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border shadow-sm">
+                        <p className="text-xs font-bold uppercase text-slate-500">Total Entries</p>
+                        <p className="text-2xl font-extrabold mt-1">{fExpenses.length}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Scoped to current branch view</p>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border shadow-sm">
+                        <p className="text-xs font-bold uppercase text-emerald-700">Revenue Less Expenses</p>
+                        <p className={`text-2xl font-extrabold mt-1 ${netPos < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{fmtMoney(netPos)}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Before monthly payroll</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      {['ALL', 'Pending', 'Approved', 'Paid', 'Rejected'].map((st) => (
+                        <button key={st} onClick={() => setExpenseFilter(st)} className={`px-3 py-1.5 rounded-lg font-bold ${expenseFilter === st ? 'bg-slate-900 text-white' : 'bg-white border text-slate-600 hover:bg-slate-100'}`}>
+                          {st === 'ALL' ? `All (${fExpenses.length})` : st}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="bg-white rounded-xl border shadow-sm overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="p-3">Ref / Date</th>
+                            <th className="p-3">Branch &amp; Category</th>
+                            <th className="p-3">Vendor / Description</th>
+                            <th className="p-3">Method</th>
+                            <th className="p-3 text-right">Amount</th>
+                            <th className="p-3 text-center">Status</th>
+                            <th className="p-3 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {filteredExp.length === 0 ? (
+                            <tr><td colSpan="7" className="p-8 text-center text-xs text-slate-500">No expense records found. Click <strong>+ Record Expense</strong> to log station or HQ expenses.</td></tr>
+                          ) : filteredExp.map((ex) => (
+                            <tr key={ex.id} className="hover:bg-slate-50">
+                              <td className="p-3">
+                                <p className="font-mono text-xs font-bold text-slate-900">{ex.expense_no}</p>
+                                <p className="text-[11px] text-slate-400">{ex.date}</p>
+                              </td>
+                              <td className="p-3 text-xs">
+                                <p className="font-bold text-slate-800">{ex.category}</p>
+                                <p className="text-slate-500">{getBranchName(ex.branch_id)}</p>
+                              </td>
+                              <td className="p-3 text-xs">
+                                <p className="font-bold text-slate-900">{ex.vendor_payee}</p>
+                                <p className="text-slate-600">{ex.description}</p>
+                                {ex.receipt_ref && <p className="text-[10px] font-mono text-slate-400">Rcpt: {ex.receipt_ref}</p>}
+                              </td>
+                              <td className="p-3 text-xs">{ex.payment_method}</td>
+                              <td className="p-3 text-right font-extrabold text-rose-700">{fmtMoney(ex.amount)}</td>
+                              <td className="p-3 text-center">
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${expBadge[ex.status] || 'bg-slate-100'}`}>{ex.status}</span>
+                                {ex.approved_by && <p className="text-[10px] text-slate-400 mt-0.5">{ex.approved_by}</p>}
+                              </td>
+                              <td className="p-3 text-right whitespace-nowrap space-x-1">
+                                {canApproveExpenses && ex.status === 'Pending' && (
+                                  <>
+                                    <button onClick={() => submitForm('/api/expenses/status', { id: ex.id, status: 'Approved' }, 'Expense approved!')} className="px-2 py-1 rounded bg-blue-600 text-white text-xs font-bold">Approve</button>
+                                    <button onClick={() => submitForm('/api/expenses/status', { id: ex.id, status: 'Rejected' }, 'Expense rejected')} className="px-2 py-1 rounded bg-red-50 text-red-700 text-xs font-bold">Reject</button>
+                                  </>
+                                )}
+                                {canApproveExpenses && ex.status === 'Approved' && (
+                                  <button onClick={() => submitForm('/api/expenses/status', { id: ex.id, status: 'Paid' }, 'Expense marked Paid!')} className="px-2 py-1 rounded bg-emerald-600 text-white text-xs font-bold">Mark Paid</button>
+                                )}
+                                {isAdmin && (
+                                  <>
+                                    <button onClick={() => setEditRecord({ type: 'expense', data: ex })} className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-bold">Edit</button>
+                                    <button onClick={() => { if (confirm(`Delete expense ${ex.expense_no}?`)) submitForm('/api/expenses/delete', { id: ex.id }, 'Expense deleted'); }} className="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">Del</button>
+                                  </>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                );
+              })()}
 
               {activeTab === 'hr' && (
                 <>
@@ -2561,6 +2951,202 @@
               </Modal>
             );
           })()}
+
+          {/* INTERACTIVE MODULE-BY-MODULE OPERATIONAL MANUAL MODAL */}
+          {manualTab && (() => {
+            const activeGuide = MODULE_MANUALS[manualTab] || MODULE_MANUALS.dashboard;
+            const accessibleGuides = navList.filter((n) => MODULE_MANUALS[n.id]);
+            return (
+              <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+                  {/* Header */}
+                  <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between border-b-4 border-amber-500">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-widest text-amber-400 font-bold">Petroleum Filling Station ERP • Operational Manual</p>
+                      <h3 className="text-lg font-extrabold">{activeGuide.title}</h3>
+                    </div>
+                    <div className="no-print flex items-center gap-2">
+                      <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">Print Guide</button>
+                      <button onClick={() => setManualTab(null)} className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-700 text-xs font-bold text-white">✕</button>
+                    </div>
+                  </div>
+
+                  {/* Module Switcher Pills */}
+                  <div className="no-print bg-slate-100 px-6 py-2.5 border-b flex flex-wrap gap-1.5">
+                    {accessibleGuides.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => setManualTab(m.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${manualTab === m.id ? 'bg-amber-500 text-slate-950 shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-200 border'}`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Manual Content */}
+                  <div className="p-6 overflow-y-auto space-y-5 text-sm">
+                    <div className="p-3.5 rounded-xl bg-slate-50 border flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase text-slate-500">Module Purpose</p>
+                        <p className="text-slate-800 font-medium mt-0.5">{activeGuide.summary}</p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 text-xs font-bold">Who Uses This: {activeGuide.audience}</span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Step-by-Step Operating Procedure</h4>
+                      <ol className="space-y-2">
+                        {activeGuide.steps.map((step, idx) => (
+                          <li key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-white border shadow-sm">
+                            <span className="w-6 h-6 rounded-full bg-slate-900 text-amber-400 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">{idx + 1}</span>
+                            <span className="text-slate-700 leading-relaxed">{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">Key Controls &amp; Best Practices</h4>
+                      <ul className="list-disc pl-5 space-y-1 text-xs text-emerald-950">
+                        {activeGuide.tips.map((tip, idx) => <li key={idx}>{tip}</li>)}
+                      </ul>
+                    </div>
+
+                    <p className="text-[11px] text-slate-400 text-center pt-2 border-t">
+                      Coperbyte Technologies • No 4 Ayeteju Baba Adisa Road, Ibeju Lekki, Lagos • Support Tel: 08062852371
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* MODAL: RECORD NEW EXPENSE */}
+          {modal === 'expense' && (
+            <Modal title="Record Operating Expense" onClose={() => setModal(null)}>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.target);
+                  submitForm('/api/expenses', Object.fromEntries(fd), 'Expense recorded!');
+                }}
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Expense Date *</label>
+                    <input name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required className="w-full border rounded-lg p-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Branch *</label>
+                    {user.branchId === 'ALL' ? (
+                      <select name="branchId" className="w-full border rounded-lg p-2 text-sm">
+                        <option value="ALL">HQ / All Branches</option>
+                        {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                    ) : (
+                      <div className="border rounded-lg p-2 text-xs bg-slate-100 font-semibold">{getBranchName(user.branchId)}</div>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Expense Category *</label>
+                  <select name="category" className="w-full border rounded-lg p-2 text-sm font-semibold">
+                    {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Vendor / Payee *</label>
+                    <input name="vendorPayee" required placeholder="e.g. Eko Electric / Technician" className="w-full border rounded-lg p-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Amount (NGN) *</label>
+                    <input name="amount" type="number" min="1" required placeholder="50000" className="w-full border rounded-lg p-2 text-sm font-bold" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Description *</label>
+                  <input name="description" required placeholder="e.g. Servicing of 100kVA station generator" className="w-full border rounded-lg p-2 text-sm" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Payment Method</label>
+                    <select name="paymentMethod" className="w-full border rounded-lg p-2 text-sm">
+                      <option>Cash</option>
+                      <option>Bank Transfer</option>
+                      <option>POS</option>
+                      <option>Petty Cash</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Receipt / Voucher Ref</label>
+                    <input name="receiptRef" placeholder="Optional ref #" className="w-full border rounded-lg p-2 text-sm font-mono" />
+                  </div>
+                </div>
+                {canApproveExpenses && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Initial Status</label>
+                    <select name="status" defaultValue="Approved" className="w-full border rounded-lg p-2 text-sm font-semibold">
+                      <option value="Pending">Pending</option>
+                      <option value="Approved">Approved</option>
+                      <option value="Paid">Paid</option>
+                    </select>
+                  </div>
+                )}
+                <button className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm">Save Expense</button>
+              </form>
+            </Modal>
+          )}
+
+          {/* MODAL: SUPER ADMIN EDIT EXPENSE */}
+          {editRecord?.type === 'expense' && (
+            <Modal title={`Edit Expense: ${editRecord.data.expense_no}`} onClose={() => setEditRecord(null)}>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.target);
+                  submitForm('/api/expenses/update', { id: editRecord.data.id, ...Object.fromEntries(fd) }, 'Expense updated!');
+                }}
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  <div><label className="block text-[11px] font-bold text-slate-600 mb-1">Date</label><input name="date" type="date" defaultValue={editRecord.data.date} required className="w-full border rounded-lg p-2 text-sm" /></div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Branch</label>
+                    <select name="branchId" defaultValue={editRecord.data.branch_id} className="w-full border rounded-lg p-2 text-sm">
+                      <option value="ALL">HQ / All Branches</option>
+                      {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+                  <select name="category" defaultValue={editRecord.data.category} className="w-full border rounded-lg p-2 text-sm">
+                    {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div><label className="block text-[11px] font-bold text-slate-600 mb-1">Vendor / Payee</label><input name="vendorPayee" defaultValue={editRecord.data.vendor_payee} required className="w-full border rounded-lg p-2 text-sm" /></div>
+                  <div><label className="block text-[11px] font-bold text-slate-600 mb-1">Amount (NGN)</label><input name="amount" type="number" defaultValue={editRecord.data.amount} required className="w-full border rounded-lg p-2 text-sm font-bold" /></div>
+                </div>
+                <div><label className="block text-[11px] font-bold text-slate-600 mb-1">Description</label><input name="description" defaultValue={editRecord.data.description} required className="w-full border rounded-lg p-2 text-sm" /></div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Method</label>
+                    <select name="paymentMethod" defaultValue={editRecord.data.payment_method} className="w-full border rounded-lg p-2 text-sm"><option>Cash</option><option>Bank Transfer</option><option>POS</option><option>Petty Cash</option></select>
+                  </div>
+                  <div><label className="block text-[11px] font-bold text-slate-600 mb-1">Receipt Ref</label><input name="receiptRef" defaultValue={editRecord.data.receipt_ref || ''} className="w-full border rounded-lg p-2 text-sm font-mono" /></div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Status</label>
+                    <select name="status" defaultValue={editRecord.data.status} className="w-full border rounded-lg p-2 text-sm"><option>Pending</option><option>Approved</option><option>Paid</option><option>Rejected</option></select>
+                  </div>
+                </div>
+                <button className="w-full py-2.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm">Save Expense Changes</button>
+              </form>
+            </Modal>
+          )}
 
           {/* OPERATIONAL MODALS */}
           {modal === 'shift' && (
